@@ -13,6 +13,11 @@
       tabParams: '参数与体型',
       tabOutput: '计算与输出',
       lblMissionPreset: '工程场景预设',
+      btnSavedConfigs: '方案存档',
+      savedModalTitle: '保存与加载参数方案',
+      btnSaveNow: '保存当前',
+      btnExportJson: '导出 JSON',
+      btnImportJson: '导入 JSON',
       headerCta: '导出摘要',
       hudW0: '基本风压 w₀',
       hudMuz: '高度系数 μ_z',
@@ -75,7 +80,7 @@
       presetHighrise: '高层建筑',
       presetMountain: '山地+雨篷',
       presetCladding: '围护角区',
-      catAll: '全部 43',
+      catAll: '全部 44',
       catEnclosed: '封闭屋面 1-25',
       catOpen: '开敞顶盖 26-29',
       catPlan: '平面高层 30-31',
@@ -132,6 +137,11 @@
       tabParams: 'Parameters',
       tabOutput: 'Output',
       lblMissionPreset: 'Mission preset',
+      btnSavedConfigs: 'Saved',
+      savedModalTitle: 'Save & Load Parameters',
+      btnSaveNow: 'Save Current',
+      btnExportJson: 'Export JSON',
+      btnImportJson: 'Import JSON',
       headerCta: 'Export',
       hudW0: 'Basic w₀',
       hudMuz: 'Exposure μ_z',
@@ -194,7 +204,7 @@
       presetHighrise: 'High-Rise',
       presetMountain: 'Mountain+Canopy',
       presetCladding: 'Cladding Zones',
-      catAll: 'All 43',
+      catAll: 'All 44',
       catEnclosed: 'Enclosed 1-25',
       catOpen: 'Canopies 26-29',
       catPlan: 'High-Rise 30-31',
@@ -453,7 +463,7 @@
       state.site.topo.type = 'flat';
     } else {
       selectItemSurfaces('8.3.1-02', { alpha: 15 }, ['wind_wall', 'wind_roof', 'lee_roof', 'lee_wall']);
-      selectItemSurfaces('8.3.1-29', { alpha: 15 }, ['c_mu1', 'c_mu2']);
+      selectItemSurfaces('8.3.1-29-1', { alpha: 15 }, ['c_mu1', 'c_mu2']);
       state.focusedItemId = '8.3.1-02';
       state.site.calcTrack = 'main';
       state.site.roughness = 'B';
@@ -467,6 +477,7 @@
     renderTopoParamsControls();
     renderIconGrid();
     renderInspector();
+    renderSavedConfigsList();
     recomputeAndRender();
   }
 
@@ -691,6 +702,9 @@
   }
 
   function syncSiteInputsToDom() {
+    document.getElementById('return-period-select').value = String(state.site.returnPeriod);
+    document.getElementById('manual-w0-input').value = state.site.manualW0;
+    document.getElementById('use-city-check').checked = Boolean(state.site.useCity);
     document.getElementById('bldg-h-input').value = state.site.H_bldg;
     document.getElementById('bldg-z-input').value = state.site.z;
     document.getElementById('bldg-b-input').value = state.site.B;
@@ -698,6 +712,12 @@
     document.getElementById('bldg-zeta-select').value = String(state.site.zeta1);
     document.getElementById('clad-area-input').value = state.site.claddingAreaA;
     document.getElementById('internal-mode-select').value = state.site.internalMode;
+    const projInp = document.getElementById('meta-project-input');
+    const engInp = document.getElementById('meta-engineer-input');
+    const dateInp = document.getElementById('meta-date-input');
+    if (projInp) projInp.value = state.meta.projectName || '';
+    if (engInp) engInp.value = state.meta.engineer || '';
+    if (dateInp) dateInp.value = state.meta.date || '';
 
     document.querySelectorAll('#calc-track-segmented .seg-btn').forEach(btn => {
       btn.classList.toggle('is-active', btn.getAttribute('data-track') === state.site.calcTrack);
@@ -708,9 +728,210 @@
     document.querySelectorAll('[data-topo]').forEach(btn => {
       btn.classList.toggle('is-active', btn.getAttribute('data-topo') === state.site.topo.type);
     });
+    document.querySelectorAll('[data-mood]').forEach(btn => {
+      btn.classList.toggle('is-active', btn.getAttribute('data-mood') === state.sceneMood);
+    });
 
     document.getElementById('main-dynamic-box').hidden = state.site.calcTrack === 'cladding';
     document.getElementById('cladding-options-box').hidden = state.site.calcTrack !== 'cladding';
+  }
+
+  /* ============================================================
+     SAVE & LOAD PARAMETER CONFIGURATIONS (localStorage + JSON)
+     ============================================================ */
+  const SAVED_CONFIGS_KEY = 'windlab_gb50009_saved_v1';
+
+  function readSavedConfigs() {
+    try {
+      const raw = window.localStorage.getItem(SAVED_CONFIGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeSavedConfigs(list) {
+    try {
+      window.localStorage.setItem(SAVED_CONFIGS_KEY, JSON.stringify(list));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function serializeCurrentSettings(name) {
+    const selected = {};
+    let surfCount = 0;
+    for (const [id, entry] of Object.entries(state.selectedItems)) {
+      if (!entry || !entry.surfaces || entry.surfaces.size === 0) continue;
+      selected[id] = {
+        params: { ...(entry.params || {}) },
+        surfaces: Array.from(entry.surfaces)
+      };
+      surfCount += entry.surfaces.size;
+    }
+    const c = state.site.city;
+    return {
+      version: 1,
+      id: `cfg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: (name || state.meta.projectName || 'WINDLAB Config').trim(),
+      savedAt: new Date().toISOString(),
+      summary: {
+        city: state.site.useCity && c ? c.city : `w₀=${state.site.manualW0}`,
+        roughness: state.site.roughness,
+        topo: state.site.topo.type,
+        surfaces: surfCount + state.customEntries.length
+      },
+      data: {
+        site: {
+          ...state.site,
+          city: c ? { province: c.province, city: c.city } : null,
+          topo: { ...state.site.topo }
+        },
+        selectedItems: selected,
+        customEntries: state.customEntries.map(x => ({ ...x })),
+        focusedItemId: state.focusedItemId,
+        sceneMood: state.sceneMood,
+        exportMode: state.exportMode,
+        slideTheme: state.slideTheme,
+        meta: { ...state.meta }
+      }
+    };
+  }
+
+  function applySavedSettings(record) {
+    const payload = (record && record.data) ? record.data : record;
+    if (!payload || !payload.site) return false;
+    const sIn = payload.site;
+
+    // Resolve city from Table E.5 by province + city
+    let matchedCity = state.site.city;
+    if (sIn.city && sIn.city.city) {
+      const found = DATA.CITY_TABLE_E5.find(
+        c => c.city === sIn.city.city && (!sIn.city.province || c.province === sIn.city.province)
+      );
+      if (found) matchedCity = found;
+    }
+
+    state.site = {
+      ...state.site,
+      ...sIn,
+      city: matchedCity,
+      province: matchedCity ? matchedCity.province : (sIn.province || state.site.province),
+      topo: { ...state.site.topo, ...(sIn.topo || {}) }
+    };
+
+    // Hydrate selectedItems (with graceful migration for legacy 8.3.1-29 -> 8.3.1-29-1 / -2)
+    state.selectedItems = {};
+    if (payload.selectedItems && typeof payload.selectedItems === 'object') {
+      for (const [rawId, entry] of Object.entries(payload.selectedItems)) {
+        const surfArr = Array.isArray(entry && entry.surfaces) ? entry.surfaces : [];
+        if (!surfArr.length) continue;
+        if (rawId === '8.3.1-29') {
+          const mono = surfArr.filter(k => k.startsWith('c_'));
+          const butt = surfArr.filter(k => k.startsWith('a_'));
+          if (mono.length) selectItemSurfaces('8.3.1-29-1', entry.params || {}, mono);
+          if (butt.length) selectItemSurfaces('8.3.1-29-2', entry.params || {}, butt);
+        } else if (CATALOG.getShapeById(rawId)) {
+          selectItemSurfaces(rawId, entry.params || {}, surfArr);
+        }
+      }
+    }
+
+    state.customEntries = Array.isArray(payload.customEntries)
+      ? payload.customEntries.map(x => ({ ...x }))
+      : [];
+
+    let nextFocus = payload.focusedItemId || state.focusedItemId;
+    if (nextFocus === '8.3.1-29') nextFocus = '8.3.1-29-1';
+    if (CATALOG.getShapeById(nextFocus)) state.focusedItemId = nextFocus;
+
+    if (payload.sceneMood && ['sunrise', 'sunset', 'lantern', 'cycle'].includes(payload.sceneMood)) {
+      state.sceneMood = payload.sceneMood;
+    }
+    if (payload.meta && typeof payload.meta === 'object') {
+      state.meta = { ...state.meta, ...payload.meta };
+    }
+    if (payload.slideTheme === 'light' || payload.slideTheme === 'dark') {
+      state.slideTheme = payload.slideTheme;
+      document.querySelectorAll('#slide-theme-switch .seg-btn').forEach(b => {
+        b.classList.toggle('is-active', b.getAttribute('data-slide-theme') === state.slideTheme);
+      });
+    }
+
+    state.expandedRows.clear();
+    state.expandedRowsSeeded = false;
+    buildCityDropdowns();
+    syncSiteInputsToDom();
+    renderTopoParamsControls();
+    renderIconGrid();
+    renderInspector();
+    renderSavedConfigsList();
+    recomputeAndRender();
+    return true;
+  }
+
+  function showSavedFeedback(msg) {
+    const el = document.getElementById('saved-configs-feedback');
+    if (!el) return;
+    el.textContent = msg;
+    clearTimeout(el._tid);
+    el._tid = setTimeout(() => { el.textContent = ''; }, 3200);
+  }
+
+  function renderSavedConfigsList() {
+    const list = readSavedConfigs();
+    const isEn = state.lang === 'en';
+    const countBadge = document.getElementById('saved-configs-count');
+    if (countBadge) {
+      countBadge.textContent = String(list.length);
+      countBadge.hidden = list.length === 0;
+    }
+    const host = document.getElementById('saved-configs-list');
+    if (!host) return;
+    if (!list.length) {
+      host.innerHTML = `<div class="saved-empty">${isEn ? 'No saved configurations yet.' : '暂无已保存方案，输入名称后点击保存。'}</div>`;
+      return;
+    }
+    host.innerHTML = list.map(cfg => {
+      const dt = cfg.savedAt ? cfg.savedAt.slice(0, 16).replace('T', ' ') : '';
+      const sum = cfg.summary || {};
+      const metaLine = `${sum.city || ''} · ${sum.roughness || 'B'} · ${sum.topo || 'flat'} · ${sum.surfaces || 0}${isEn ? ' surf' : '面'} · ${dt}`;
+      return `
+        <div class="saved-item-card">
+          <div class="saved-item-info">
+            <span class="saved-item-name" title="${escHtml(cfg.name)}">${escHtml(cfg.name)}</span>
+            <span class="saved-item-meta" title="${escHtml(metaLine)}">${escHtml(metaLine)}</span>
+          </div>
+          <div class="saved-item-actions">
+            <button type="button" class="btn-ghost-xs" data-load-cfg="${escHtml(cfg.id)}">${isEn ? 'Load' : '加载'}</button>
+            <button type="button" class="row-remove-btn" data-del-cfg="${escHtml(cfg.id)}" aria-label="Delete">×</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    host.querySelectorAll('[data-load-cfg]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const cid = btn.getAttribute('data-load-cfg');
+        const found = readSavedConfigs().find(c => c.id === cid);
+        if (found && applySavedSettings(found)) {
+          showSavedFeedback(isEn ? `Loaded "${found.name}"` : `已加载方案「${found.name}」`);
+        }
+      });
+    });
+
+    host.querySelectorAll('[data-del-cfg]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const cid = btn.getAttribute('data-del-cfg');
+        const next = readSavedConfigs().filter(c => c.id !== cid);
+        writeSavedConfigs(next);
+        renderSavedConfigsList();
+      });
+    });
   }
 
   /* ============================================================
@@ -1349,6 +1570,7 @@
     renderTopoParamsControls();
     renderIconGrid();
     renderInspector();
+    renderSavedConfigsList();
     recomputeAndRender();
   }
 
@@ -1392,6 +1614,116 @@
     document.getElementById('header-preset-select').addEventListener('change', e => {
       initSelectionsPreset(e.target.value);
     });
+
+    // Save & Load Parameter Settings Popover
+    const savedBtn = document.getElementById('saved-configs-btn');
+    const savedPopover = document.getElementById('saved-configs-popover');
+    const savedClose = document.getElementById('saved-configs-close');
+    const saveNameInp = document.getElementById('save-config-name');
+    const saveNowBtn = document.getElementById('save-config-btn');
+    const exportJsonBtn = document.getElementById('export-config-json-btn');
+    const importJsonBtn = document.getElementById('import-config-json-btn');
+    const importFileInp = document.getElementById('import-config-file');
+
+    function setSavedPopoverOpen(open) {
+      if (!savedPopover || !savedBtn) return;
+      savedPopover.hidden = !open;
+      savedBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        if (saveNameInp && !saveNameInp.value.trim()) {
+          saveNameInp.value = state.meta.projectName || '';
+        }
+        renderSavedConfigsList();
+      }
+    }
+
+    if (savedBtn && savedPopover) {
+      savedBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        setSavedPopoverOpen(savedPopover.hidden);
+      });
+      if (savedClose) {
+        savedClose.addEventListener('click', () => setSavedPopoverOpen(false));
+      }
+      document.addEventListener('click', e => {
+        if (!savedPopover.hidden && !savedPopover.contains(e.target) && !savedBtn.contains(e.target)) {
+          setSavedPopoverOpen(false);
+        }
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !savedPopover.hidden) setSavedPopoverOpen(false);
+      });
+    }
+
+    if (saveNowBtn) {
+      const doSave = () => {
+        const isEn = state.lang === 'en';
+        const name = (saveNameInp ? saveNameInp.value.trim() : '') || state.meta.projectName || (isEn ? 'Saved Config' : '风荷载参数方案');
+        const record = serializeCurrentSettings(name);
+        const list = readSavedConfigs();
+        list.unshift(record);
+        if (list.length > 30) list.length = 30;
+        if (writeSavedConfigs(list)) {
+          if (saveNameInp) saveNameInp.value = '';
+          renderSavedConfigsList();
+          showSavedFeedback(isEn ? `Saved "${record.name}"` : `已保存方案「${record.name}」`);
+        } else {
+          showSavedFeedback(isEn ? 'Storage unavailable.' : '浏览器存储不可用，请使用导出 JSON。');
+        }
+      };
+      saveNowBtn.addEventListener('click', doSave);
+      if (saveNameInp) {
+        saveNameInp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); doSave(); }
+        });
+      }
+    }
+
+    if (exportJsonBtn) {
+      exportJsonBtn.addEventListener('click', () => {
+        const isEn = state.lang === 'en';
+        const name = (saveNameInp ? saveNameInp.value.trim() : '') || state.meta.projectName || 'windlab-config';
+        const record = serializeCurrentSettings(name);
+        const blob = new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${name.replace(/[\\/:*?"<>|]+/g, '_')}.windlab.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showSavedFeedback(isEn ? 'Exported JSON file.' : '已导出参数 JSON 文件');
+      });
+    }
+
+    if (importJsonBtn && importFileInp) {
+      importJsonBtn.addEventListener('click', () => importFileInp.click());
+      importFileInp.addEventListener('change', e => {
+        const isEn = state.lang === 'en';
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            if (applySavedSettings(parsed)) {
+              const nm = (parsed && parsed.name) || file.name.replace(/\.json$/i, '');
+              const list = readSavedConfigs();
+              list.unshift(serializeCurrentSettings(nm));
+              if (list.length > 30) list.length = 30;
+              writeSavedConfigs(list);
+              renderSavedConfigsList();
+              showSavedFeedback(isEn ? `Imported "${nm}"` : `已导入方案「${nm}」`);
+            } else {
+              showSavedFeedback(isEn ? 'Invalid JSON format.' : 'JSON 格式无效');
+            }
+          } catch (_) {
+            showSavedFeedback(isEn ? 'Failed to parse JSON.' : 'JSON 文件解析失败');
+          }
+          importFileInp.value = '';
+        };
+        reader.readAsText(file);
+      });
+    }
     document.querySelectorAll('.preset-btn[data-preset]').forEach(btn => {
       btn.addEventListener('click', () => {
         initSelectionsPreset(btn.getAttribute('data-preset'));
@@ -1667,6 +1999,7 @@
 
     setActiveTab('stage');
     initSelectionsPreset('mountain_canopy');
+    renderSavedConfigsList();
   }
 
   if (document.readyState === 'loading') {

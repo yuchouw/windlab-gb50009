@@ -1712,62 +1712,106 @@
       }
     },
 
-    // 29. 单坡及双坡顶盖
+    // 29-1. 单坡独立顶盖
     {
-      id: '8.3.1-29',
-      itemNo: 29,
-      tableRef: '表8.3.1 第29项',
+      id: '8.3.1-29-1',
+      itemNo: 29.1,
+      tableRef: '表8.3.1 第29项(单坡)',
       mode: 'main',
       category: 'open_canopy',
-      titleZh: '单坡及双坡顶盖(雨棚/站台罩棚)',
-      titleEn: 'Free-standing monopitch & butterfly canopies',
-      shortTitleZh: '独立顶盖',
-      shortTitleEn: 'Free Canopy',
+      titleZh: '单坡独立顶盖(雨棚/站台罩棚)',
+      titleEn: 'Free-standing monopitch canopy',
+      shortTitleZh: '单坡顶盖',
+      shortTitleEn: 'Mono Canopy',
       params: [
         { key: 'alpha', labelZh: '顶盖坡角 α (°)', labelEn: 'Canopy slope α (°)', min: 0, max: 35, step: 1, default: 15 }
       ],
-      notesZh: '含(a)倒V形双坡顶盖与(c)单坡悬挑顶盖；(b)普通双坡顶盖按第27项采用；注意正反风压敏感性。',
-      notesEn: 'Includes (a) butterfly canopy and (c) monopitch canopy.',
+      notesZh: 'GB 50009 表8.3.1 第29项(c)单坡独立顶盖；高边迎风，按坡角 α ∈ [10°, 30°] 线性插值，注意风向反转及正负风压敏感性。',
+      notesEn: 'Table 8.3.1 Item 29(c) free-standing monopitch canopy (high eave windward); interpolated over α ∈ [10°, 30°].',
+      computeSurfaces(p) {
+        const c1 = lerpPts(p.alpha, [[10, 1.0], [30, -1.6]]);
+        const c2 = lerpPts(p.alpha, [[10, 0.7], [30, -0.4]]);
+        return [
+          surf('c_mu1', '(c)单坡顶盖迎风区 μ_s1', '(c) Monopitch windward μ_s1', c1, true),
+          surf('c_mu2', '(c)单坡顶盖背风区 μ_s2', '(c) Monopitch leeward μ_s2', c2, true)
+        ];
+      },
+      renderIconSvg() {
+        return iconWrap('<path d="M17,12 L47,22 M32,17 L32,34" fill="none"/>');
+      },
+      renderSvg(p, s) {
+        const alpha = clamp(numOr(p && p.alpha, 15), 0, 35);
+        const gy = 146;
+        const cx = 172;
+        const cy = 84;
+        const halfSpan = 64;
+        const halfRise = slopeRise(halfSpan, alpha, 4, 34);
+        const xL = cx - halfSpan;
+        const xR = cx + halfSpan;
+        const yL = cy - halfRise;
+        const yR = cy + halfRise;
+        let body = groundLine(gy);
+        body += windArrow(14, cy, 66);
+        body += `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${gy}" stroke="#7D786E" stroke-width="3" stroke-linecap="round"/>`;
+        body += `<line x1="${xL}" y1="${f1(yL)}" x2="${xR}" y2="${f1(yR)}" stroke="#18181B" stroke-width="3.2" stroke-linecap="round"/>`;
+        body += `<line x1="${cx}" y1="${f1(cy - 8)}" x2="${cx}" y2="${f1(cy + 8)}" stroke="#1F4E79" stroke-width="1.2" stroke-dasharray="3,2"/>`;
+        body += angleArc(xR - 28, yR, alpha, 22);
+        body += dimBadge(168, 165, `α = ${Math.round(alpha)}°  (c)单坡独立顶盖`);
+        body += muTag(cx - 34, clamp(yL - 18, 22, 66), s[0].mu, `μ_s1 ${fmtMu(s[0].mu)}`);
+        body += muTag(cx + 38, clamp(yR - 20, 42, 92), s[1].mu, `μ_s2 ${fmtMu(s[1].mu)}`);
+        return svgWrap(body);
+      }
+    },
+
+    // 29-2. 倒V形双坡独立顶盖
+    {
+      id: '8.3.1-29-2',
+      itemNo: 29.2,
+      tableRef: '表8.3.1 第29项(双坡)',
+      mode: 'main',
+      category: 'open_canopy',
+      titleZh: '倒V形双坡独立顶盖(蝶形罩棚)',
+      titleEn: 'Free-standing butterfly double-slope canopy',
+      shortTitleZh: '双坡顶盖',
+      shortTitleEn: 'Butterfly Canopy',
+      params: [
+        { key: 'alpha', labelZh: '顶盖坡角 α (°)', labelEn: 'Canopy slope α (°)', min: 0, max: 35, step: 1, default: 15 }
+      ],
+      notesZh: 'GB 50009 表8.3.1 第29项(a)倒V形双坡独立顶盖（普通人字形双坡独立顶盖见第27项）；按 α ∈ [10°, 30°] 线性插值。',
+      notesEn: 'Table 8.3.1 Item 29(a) butterfly (inverted-V) double-slope canopy (standard gable canopy in Item 27).',
       computeSurfaces(p) {
         const a1 = lerpPts(p.alpha, [[10, -1.3], [30, -1.4]]);
         const a2 = lerpPts(p.alpha, [[10, -0.5], [30, -0.6]]);
         const a3 = lerpPts(p.alpha, [[10, 1.3], [30, 1.4]]);
         const a4 = lerpPts(p.alpha, [[10, 0.5], [30, 0.6]]);
-        const c1 = lerpPts(p.alpha, [[10, 1.0], [30, -1.6]]);
-        const c2 = lerpPts(p.alpha, [[10, 0.7], [30, -0.4]]);
         return [
-          surf('a_mu1', '(a)倒V盖迎风外区 μ_s1', '(a) Butterfly zone 1', a1, true),
-          surf('a_mu2', '(a)倒V盖迎风内区 μ_s2', '(a) Butterfly zone 2', a2, true),
-          surf('a_mu3', '(a)倒V盖背风内区 μ_s3', '(a) Butterfly zone 3', a3, true),
-          surf('a_mu4', '(a)倒V盖背风外区 μ_s4', '(a) Butterfly zone 4', a4, true),
-          surf('c_mu1', '(c)单坡顶盖迎风区 μ_s1', '(c) Monopitch front', c1, true),
-          surf('c_mu2', '(c)单坡顶盖背风区 μ_s2', '(c) Monopitch rear', c2, true)
+          surf('a_mu1', '(a)倒V盖迎风外区 μ_s1', '(a) Butterfly windward outer μ_s1', a1, true),
+          surf('a_mu2', '(a)倒V盖迎风内区 μ_s2', '(a) Butterfly windward inner μ_s2', a2, true),
+          surf('a_mu3', '(a)倒V盖背风内区 μ_s3', '(a) Butterfly leeward inner μ_s3', a3, true),
+          surf('a_mu4', '(a)倒V盖背风外区 μ_s4', '(a) Butterfly leeward outer μ_s4', a4, true)
         ];
       },
       renderIconSvg() {
-        return iconWrap('<path d="M15,13 L25,19 L35,13 M25,19 L25,34 M39,13 L51,20 M45,17 L45,34" fill="none"/>');
+        return iconWrap('<path d="M14,12 L32,21 L50,12 M32,21 L32,34" fill="none"/>');
       },
       renderSvg(p, s) {
         const alpha = clamp(numOr(p && p.alpha, 15), 0, 35);
-        const gy = 144;
-        const wingRise = slopeRise(44, alpha, 3, 28);
-        const monoHalfRise = slopeRise(36, alpha, 2, 22);
-        const bCenterY = 90;
-        const mCenterY = 82;
+        const gy = 146;
+        const cx = 172;
+        const valleyY = 96;
+        const halfSpan = 74;
+        const wingRise = slopeRise(halfSpan, alpha, 5, 42);
+        const topY = valleyY - wingRise;
         let body = groundLine(gy);
-        body += windArrow(12, 84, 50);
-        // (a) Butterfly canopy
-        body += `<line x1="116" y1="${bCenterY}" x2="116" y2="${gy}" stroke="#B8A3B8" stroke-width="2.4"/>`;
-        body += `<path d="M72,${f1(bCenterY - wingRise)} L116,${bCenterY} L160,${f1(bCenterY - wingRise)}" fill="none" stroke="#FAF4EE" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
-        // (c) Monopitch canopy
-        body += `<line x1="238" y1="${mCenterY}" x2="238" y2="${gy}" stroke="#B8A3B8" stroke-width="2.4"/>`;
-        body += `<path d="M202,${f1(mCenterY - monoHalfRise)} L274,${f1(mCenterY + monoHalfRise)}" fill="none" stroke="#FAF4EE" stroke-width="2.6" stroke-linecap="round"/>`;
-        body += `<line x1="180" y1="30" x2="180" y2="${gy}" stroke="rgba(246,185,133,0.18)" stroke-width="1" stroke-dasharray="4,4"/>`;
-        body += dimBadge(160, 165, `α = ${Math.round(alpha)}°  (a)倒V / (c)单坡`);
-        body += muTag(86, clamp(bCenterY - wingRise - 20, 22, 62), s[0].mu);
-        body += muTag(148, clamp(bCenterY - wingRise - 20, 22, 62), s[2].mu);
-        body += muTag(214, clamp(mCenterY - monoHalfRise - 20, 22, 62), s[4].mu);
-        body += muTag(270, clamp(mCenterY + monoHalfRise - 18, 46, 84), s[5].mu);
+        body += windArrow(14, 86, 64);
+        body += `<line x1="${cx}" y1="${valleyY}" x2="${cx}" y2="${gy}" stroke="#7D786E" stroke-width="3" stroke-linecap="round"/>`;
+        body += `<path d="M${cx - halfSpan},${f1(topY)} L${cx},${valleyY} L${cx + halfSpan},${f1(topY)}" fill="none" stroke="#18181B" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+        body += angleArc(cx, valleyY, alpha, 24);
+        body += dimBadge(170, 165, `α = ${Math.round(alpha)}°  (a)倒V形双坡独立顶盖`);
+        body += muTag(cx - 56, clamp(topY - 18, 20, 56), s[0].mu, `1: ${fmtMu(s[0].mu)}`);
+        body += muTag(cx - 24, clamp(valleyY - wingRise * 0.25 - 16, 48, 76), s[1].mu, `2: ${fmtMu(s[1].mu)}`);
+        body += muTag(cx + 26, clamp(valleyY - wingRise * 0.25 - 16, 48, 76), s[2].mu, `3: ${fmtMu(s[2].mu)}`);
+        body += muTag(cx + 60, clamp(topY - 18, 20, 56), s[3].mu, `4: ${fmtMu(s[3].mu)}`);
         return svgWrap(body);
       }
     },

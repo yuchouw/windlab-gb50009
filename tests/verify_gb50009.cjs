@@ -105,8 +105,13 @@ const lowWarn = ENGINE.calcBasicWindPressure({ useCity: false, manualW0: 0.25, r
 assert.strictEqual(lowWarn.below030, true);
 approx(lowWarn.w0, 0.30, 1e-9, 'Clause 8.1.2 >= 0.30 floor');
 
-// 7. Table 8.3.1 & 8.3.3 spot checks + catalog completeness (39 + 4 = 43 items)
-assert.strictEqual(CATALOG.SHAPE_CATALOG.length, 43, 'Should have 39 Table 8.3.1 + 4 Table 8.3.3/cladding items');
+// 7. Table 8.3.1 & 8.3.3 spot checks + catalog completeness (40 + 4 = 44 items, with 8.3.1-29 split into -1 and -2)
+assert.strictEqual(CATALOG.SHAPE_CATALOG.length, 44, 'Should have 40 Table 8.3.1 (incl. 29-1 & 29-2) + 4 Table 8.3.3/cladding items');
+const item29Mono = CATALOG.getShapeById('8.3.1-29-1');
+const item29Butt = CATALOG.getShapeById('8.3.1-29-2');
+assert(item29Mono && item29Butt, '8.3.1-29 split into 8.3.1-29-1 (monopitch) and 8.3.1-29-2 (butterfly)');
+assert.strictEqual(item29Mono.computeSurfaces({ alpha: 15 }).length, 2, '8.3.1-29-1 has 2 monopitch surfaces');
+assert.strictEqual(item29Butt.computeSurfaces({ alpha: 15 }).length, 4, '8.3.1-29-2 has 4 butterfly surfaces');
 approx(CATALOG.item2WindwardMu(22.5).mu, -0.30, 1e-6, 'Item 2 α=22.5°');
 assert.strictEqual(CATALOG.item2WindwardMu(29).note2Triggered, true, 'Item 2 α=29° triggers Note 2');
 approx(Math.abs(CATALOG.item2WindwardMu(29).mu), 0.10, 1e-6, 'Item 2 |μ_s|>=0.1 floor');

@@ -558,6 +558,7 @@ function buildTerrainGroup(tm, mats) {
 // ============================================================
 function buildContextGroup(tm, heroX, heroZ, heroClearR, mats) {
   const group = new THREE.Group();
+  const boxes = [];
   const cls = tm.cls;
 
   if (tm.type === 'offshore') {
@@ -574,13 +575,12 @@ function buildContextGroup(tm, heroX, heroZ, heroClearR, mats) {
     cap.position.set(lhX, lhY + 1.46, lhZ);
     cap.castShadow = true;
     group.add(cap);
-    return group;
+    return { group, boxes };
   }
 
   if (cls === 'C' || cls === 'D') {
     // Architectural ghost massing blocks (like urban white-card context models)
     const count = cls === 'D' ? 28 : 18;
-    const spacing = cls === 'D' ? 1.55 : 2.1;
     let placed = 0;
     for (let i = 0; i < count * 3 && placed < count; i++) {
       const gx = mix(-HALF_X + 1.1, HALF_X - 1.1, hash1(i * 19.3 + 7.1));
@@ -604,9 +604,10 @@ function buildContextGroup(tm, heroX, heroZ, heroClearR, mats) {
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo, 25), mats.ghostEdge);
       edges.position.copy(mesh.position);
       group.add(edges);
+      boxes.push({ x: gx, y: gy, z: gz, w: bw, h: bh, d: bd });
       placed++;
     }
-    return group;
+    return { group, boxes };
   }
 
   if (cls === 'B') {
@@ -634,7 +635,7 @@ function buildContextGroup(tm, heroX, heroZ, heroClearR, mats) {
     }
   }
 
-  return group;
+  return { group, boxes };
 }
 
 // ============================================================
@@ -897,7 +898,7 @@ function buildHeroBuildingGroup(s, tm, mats) {
   const isParapet = id === '8.3.1-15';
   const isCanopyBuilding = id === '8.3.1-16';
   const isMonitor = id === '8.3.1-07' || id === '8.3.1-11' || id === '8.3.1-14' || id === '8.3.1-17' || id === '8.3.1-18' || id === '8.3.1-20' || id === '8.3.1-25';
-  const isOpenCanopy = id === '8.3.1-26' || id === '8.3.1-27' || id === '8.3.1-28' || id === '8.3.1-29';
+  const isOpenCanopy = id === '8.3.1-26' || id === '8.3.1-27' || id === '8.3.1-28' || id === '8.3.1-29' || id === '8.3.1-29-1' || id === '8.3.1-29-2';
   const isTruss = id === '8.3.1-32' || id === '8.3.1-33';
   const isFreeWall = id === '8.3.1-34';
   const isTower = id === '8.3.1-35';
@@ -1023,25 +1024,55 @@ function buildHeroBuildingGroup(s, tm, mats) {
     w = 2.4; d = 1.9;
     const colH = clamp(scaleH * 0.62, 0.9, 1.55);
     const rise = Math.tan(alpha * Math.PI / 180) * (w * 0.45);
-    // Slender architectural columns
-    const colGeo = new THREE.CylinderGeometry(0.055, 0.055, colH, 10);
-    for (const cx of [-w * 0.36, w * 0.36]) {
-      for (const cz of [-d * 0.36, d * 0.36]) {
-        addCrushedMesh(group, colGeo, mats.trimMetal, null, [cx, colH * 0.5, cz]);
-      }
-    }
-    // Butterfly or pitched canopy roof plate
-    const isButterfly = id === '8.3.1-29';
+    const isMonoCanopy = id === '8.3.1-29-1';
+    const isButterfly = id === '8.3.1-29' || id === '8.3.1-29-2';
     const thick = 0.09;
-    const roofPts = isButterfly
-      ? [[-w / 2, colH + rise], [0, colH], [w / 2, colH + rise], [w / 2, colH + rise + thick], [0, colH + thick], [-w / 2, colH + rise + thick]]
-      : [[-w / 2, colH], [0, colH + rise], [w / 2, colH], [w / 2, colH + thick], [0, colH + rise + thick], [-w / 2, colH + thick]];
-    extrudeProfile(roofPts, d, mats.heroWall, mats.heroEdge, group);
-    if (id === '8.3.1-26') {
-      // Single-side open shed back wall
-      addCrushedMesh(group, new THREE.BoxGeometry(0.12, colH, d), mats.heroWall, mats.heroEdge, [w * 0.44, colH * 0.5, 0]);
+
+    if (isMonoCanopy) {
+      // Central twin steel columns supporting cantilevered monopitch canopy (high eave windward)
+      const colGeo = new THREE.CylinderGeometry(0.06, 0.065, colH, 12);
+      for (const cz of [-d * 0.30, d * 0.30]) {
+        addCrushedMesh(group, colGeo, mats.trimMetal, null, [0, colH * 0.5, cz]);
+      }
+      const halfRise = rise * 0.68;
+      const roofPts = [
+        [-w / 2, colH + halfRise],
+        [w / 2, colH - halfRise],
+        [w / 2, colH - halfRise + thick],
+        [-w / 2, colH + halfRise + thick]
+      ];
+      extrudeProfile(roofPts, d, mats.heroWall, mats.heroEdge, group);
+      topY = colH + halfRise + thick;
+    } else if (isButterfly) {
+      // Central twin steel columns supporting inverted-V butterfly double-slope canopy
+      const colGeo = new THREE.CylinderGeometry(0.06, 0.065, colH, 12);
+      for (const cz of [-d * 0.30, d * 0.30]) {
+        addCrushedMesh(group, colGeo, mats.trimMetal, null, [0, colH * 0.5, cz]);
+      }
+      const roofPts = [
+        [-w / 2, colH + rise], [0, colH], [w / 2, colH + rise],
+        [w / 2, colH + rise + thick], [0, colH + thick], [-w / 2, colH + rise + thick]
+      ];
+      extrudeProfile(roofPts, d, mats.heroWall, mats.heroEdge, group);
+      topY = colH + rise + thick;
+    } else {
+      // Standard 4-column pitched canopy (26, 27, 28)
+      const colGeo = new THREE.CylinderGeometry(0.055, 0.055, colH, 10);
+      for (const cx of [-w * 0.36, w * 0.36]) {
+        for (const cz of [-d * 0.36, d * 0.36]) {
+          addCrushedMesh(group, colGeo, mats.trimMetal, null, [cx, colH * 0.5, cz]);
+        }
+      }
+      const roofPts = [
+        [-w / 2, colH], [0, colH + rise], [w / 2, colH],
+        [w / 2, colH + thick], [0, colH + rise + thick], [-w / 2, colH + thick]
+      ];
+      extrudeProfile(roofPts, d, mats.heroWall, mats.heroEdge, group);
+      if (id === '8.3.1-26') {
+        addCrushedMesh(group, new THREE.BoxGeometry(0.12, colH, d), mats.heroWall, mats.heroEdge, [w * 0.44, colH * 0.5, 0]);
+      }
+      topY = colH + rise + thick;
     }
-    topY = colH + rise + thick;
   } else if (isTruss) {
     const n = clamp(Math.round(Number(sp.n) || 2), 1, 5);
     w = 2.6; d = 1.6;
@@ -1213,24 +1244,125 @@ function buildHeroBuildingGroup(s, tm, mats) {
       z: heroZ,
       w,
       d,
-      topY: heroBaseY + topY
+      topY: heroBaseY + topY,
+      isOpenCanopy: Boolean(isOpenCanopy && id !== '8.3.1-26')
     }
   };
 }
 
 // ============================================================
-// SMOOTH 3D RIBBON WIND STREAMLINES (SHADER-ANIMATED)
+// 3D ATMOSPHERIC BOUNDARY LAYER (ABL) WIND VELOCITY PROFILE
+// ============================================================
+function buildWindProfile3D(tm) {
+  const group = new THREE.Group();
+  const alpha = ROUGHNESS_ALPHA[tm.cls] || 0.15;
+  const x0 = -HALF_X - 0.55;
+  const z0 = 0;
+  const y0 = Math.max(tm.hasWater ? WATER_Y : -10, tm.heightAt(-HALF_X, 0));
+  const H = 4.25;
+  const maxLen = 1.95;
+  const segs = 32;
+
+  const curvePts = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const y = y0 + t * H;
+    const len = maxLen * Math.pow(Math.max(t, 0.002), alpha);
+    curvePts.push(new THREE.Vector3(x0 + (i === 0 ? 0 : len), y, z0));
+  }
+
+  // Translucent area fill between vertical axis mast and power-law velocity curve
+  const fillPos = [];
+  const fillIdx = [];
+  for (let i = 0; i <= segs; i++) {
+    const pt = curvePts[i];
+    fillPos.push(x0, pt.y, z0);
+    fillPos.push(pt.x, pt.y, z0);
+    if (i < segs) {
+      const a = i * 2;
+      fillIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const fillGeo = new THREE.BufferGeometry();
+  fillGeo.setAttribute('position', new THREE.Float32BufferAttribute(fillPos, 3));
+  fillGeo.setIndex(fillIdx);
+  const fillMat = new THREE.MeshBasicMaterial({
+    color: '#1F4E79',
+    transparent: true,
+    opacity: 0.10,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  group.add(new THREE.Mesh(fillGeo, fillMat));
+
+  // Vertical reference mast + top cap back to mast
+  const axisMat = new THREE.LineBasicMaterial({ color: '#5F5C55', transparent: true, opacity: 0.78 });
+  const axisGeo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(x0, y0, z0),
+    new THREE.Vector3(x0, y0 + H, z0)
+  ]);
+  group.add(new THREE.Line(axisGeo, axisMat));
+
+  // Smooth power-law velocity envelope curve + horizontal top reference closing line
+  const envelopePts = [...curvePts, new THREE.Vector3(x0, y0 + H, z0)];
+  const curveMat = new THREE.LineBasicMaterial({ color: '#1F4E79', transparent: true, opacity: 0.92 });
+  const curveGeo = new THREE.BufferGeometry().setFromPoints(envelopePts);
+  group.add(new THREE.Line(curveGeo, curveMat));
+
+  // Horizontal velocity vector arrows from vertical mast to profile curve
+  const levels = [0.14, 0.28, 0.42, 0.56, 0.70, 0.84, 0.98];
+  const shaftPts = [];
+  const headPos = [];
+  for (const t of levels) {
+    const y = y0 + t * H;
+    const len = maxLen * Math.pow(t, alpha);
+    const tipX = x0 + len;
+    const headL = Math.min(0.18, len * 0.28);
+    const headH = 0.055;
+    shaftPts.push(new THREE.Vector3(x0, y, z0), new THREE.Vector3(tipX - headL * 0.6, y, z0));
+    headPos.push(
+      tipX, y, z0,
+      tipX - headL, y + headH, z0,
+      tipX - headL, y - headH, z0
+    );
+  }
+  const shaftGeo = new THREE.BufferGeometry().setFromPoints(shaftPts);
+  const shaftMat = new THREE.LineBasicMaterial({ color: '#2B6294', transparent: true, opacity: 0.62 });
+  group.add(new THREE.LineSegments(shaftGeo, shaftMat));
+
+  const headGeo = new THREE.BufferGeometry();
+  headGeo.setAttribute('position', new THREE.Float32BufferAttribute(headPos, 3));
+  const headMat = new THREE.MeshBasicMaterial({ color: '#1F4E79', side: THREE.DoubleSide });
+  group.add(new THREE.Mesh(headGeo, headMat));
+
+  return {
+    group,
+    anchorTop: new THREE.Vector3(x0 + maxLen * 0.5, y0 + H + 0.34, z0),
+    alpha,
+    cls: tm.cls,
+    dispose() {
+      fillGeo.dispose(); fillMat.dispose();
+      axisGeo.dispose(); axisMat.dispose();
+      curveGeo.dispose(); curveMat.dispose();
+      shaftGeo.dispose(); shaftMat.dispose();
+      headGeo.dispose(); headMat.dispose();
+    }
+  };
+}
+
+// ============================================================
+// ANALYTICAL 3D POTENTIAL-FLOW + ABL + WAKE RK4 WIND SOLVER
 // ============================================================
 const STREAM_VERT = `
   attribute float aPhase;
-  attribute float aSpeedup;
+  attribute float aSpeedRatio;
   varying float vU;
   varying float vPhase;
-  varying float vSpeedup;
+  varying float vSpeedRatio;
   void main() {
     vU = uv.x;
     vPhase = aPhase;
-    vSpeedup = aSpeedup;
+    vSpeedRatio = aSpeedRatio;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
@@ -1239,99 +1371,316 @@ const STREAM_FRAG = `
   precision highp float;
   uniform float uTime;
   uniform float uWindSpeed;
-  uniform vec3 uBaseColor;
-  uniform vec3 uSurgeColor;
+  uniform vec3 uSlowColor;
+  uniform vec3 uMidColor;
+  uniform vec3 uFastColor;
   varying float vU;
   varying float vPhase;
-  varying float vSpeedup;
+  varying float vSpeedRatio;
   void main() {
-    float edgeFade = smoothstep(0.0, 0.12, vU) * smoothstep(1.0, 0.88, vU);
-    float pulseCoord = fract(vU * 2.0 - uTime * (0.26 + 0.20 * uWindSpeed) + vPhase);
-    float dash = smoothstep(0.06, 0.40, pulseCoord) * smoothstep(0.94, 0.60, pulseCoord);
-    float alpha = edgeFade * (0.07 + 0.34 * dash);
-    vec3 col = mix(uBaseColor, uSurgeColor, clamp(vSpeedup, 0.0, 1.0));
+    float edgeFade = smoothstep(0.0, 0.08, vU) * smoothstep(1.0, 0.90, vU);
+    float localVel = clamp(vSpeedRatio, 0.35, 1.85);
+    float pulseCoord = fract(vU * 2.6 - uTime * (0.24 + 0.18 * uWindSpeed) * (0.65 + 0.35 * localVel) + vPhase);
+    float dash = smoothstep(0.05, 0.38, pulseCoord) * smoothstep(0.95, 0.62, pulseCoord);
+    float alpha = edgeFade * (0.14 + 0.44 * dash);
+    float t1 = smoothstep(0.55, 1.02, vSpeedRatio);
+    float t2 = smoothstep(1.02, 1.48, vSpeedRatio);
+    vec3 col = mix(uSlowColor, uMidColor, t1);
+    col = mix(col, uFastColor, t2);
     gl_FragColor = vec4(col, alpha);
   }
 `;
 
-function buildWindStreamlines(tm, heroBox) {
-  const ribbonCount = 20;
-  const segs = 64;
+function buildWindStreamlines(tm, heroBox, contextBoxes) {
+  const alpha = ROUGHNESS_ALPHA[tm.cls] || 0.15;
+  const hx = heroBox.x;
+  const hy = heroBox.y;
+  const hz = heroBox.z;
+  const hw = heroBox.w;
+  const hd = heroBox.d;
+  const hh = Math.max(0.5, heroBox.topY - heroBox.y);
+  const openCanopy = Boolean(heroBox.isOpenCanopy);
+  const cBoxes = contextBoxes || [];
+
+  // Smooth ground height (Gaussian-averaged over wide stencil so terrain flow has zero sharp kinks)
+  function smoothGround(x, z) {
+    const e = 0.55;
+    const hC = Math.max(tm.hasWater ? WATER_Y : -10, tm.heightAt(x, z));
+    const hL = Math.max(tm.hasWater ? WATER_Y : -10, tm.heightAt(x - e, z));
+    const hR = Math.max(tm.hasWater ? WATER_Y : -10, tm.heightAt(x + e, z));
+    const hD = Math.max(tm.hasWater ? WATER_Y : -10, tm.heightAt(x, z - e));
+    const hU = Math.max(tm.hasWater ? WATER_Y : -10, tm.heightAt(x, z + e));
+    return {
+      h: hC * 0.40 + (hL + hR + hD + hU) * 0.15,
+      dhdx: (hR - hL) / (2 * e),
+      dhdz: (hU - hD) / (2 * e)
+    };
+  }
+
+  // Exact 3D potential-flow + ABL + Rankine doublet + leeward wake velocity field u(x, y, z)
+  function sampleVelocity(x, y, z) {
+    const g = smoothGround(x, z);
+    const zAgl = Math.max(0.08, y - g.h);
+
+    // 1. Atmospheric Boundary Layer power-law profile U(z_agl) matching the 3D inlet profile
+    const uAbl = 0.34 + 0.86 * Math.pow(clamp(zAgl / 4.2, 0.02, 1.25), alpha);
+    let vx = uAbl;
+    let vy = 0;
+    let vz = 0;
+
+    // 2. Smooth potential-flow terrain following + topographic crest speedup (Jackson-Hunt / Cl. 8.2.2)
+    const terrDecay = Math.exp(-zAgl / 2.35);
+    vy += uAbl * g.dhdx * terrDecay * 0.96;
+    vz -= uAbl * g.dhdz * terrDecay * 0.34;
+
+    if (tm.type === 'peak' || tm.type === 'slope') {
+      const elevNorm = clamp(g.h / Math.max(1.2, tm.peakHeight), 0, 1.1);
+      const speedup = elevNorm * 0.48 * Math.exp(-zAgl / 2.6);
+      vx += uAbl * speedup;
+    } else if (tm.type === 'gorge') {
+      // Venturi funneling through gorge throat
+      const inThroat = Math.exp(-(z * z) / 5.5);
+      vx += uAbl * 0.42 * inThroat * Math.exp(-zAgl / 3.0);
+      vz += -Math.sign(z) * uAbl * 0.16 * smoothstep(1.2, 3.6, Math.abs(z)) * Math.exp(-(x * x) / 28);
+    } else if (tm.type === 'basin') {
+      const inBowl = Math.exp(-((x * x) / 14 + (z * z) / 12));
+      vx *= (1.0 - 0.24 * inBowl * Math.exp(-zAgl / 1.8));
+    }
+
+    // 3. 3D Potential-Flow Rankine/Ellipsoidal Doublet around Hero Building (+ ground mirror image)
+    const obsYCenter = openCanopy ? (hy + hh * 0.84) : (hy + hh * 0.48);
+    const ax = hw * 0.68 + 0.32;
+    const ay = openCanopy ? Math.max(0.30, hh * 0.26) : (hh * 0.62 + 0.26);
+    const az = hd * 0.68 + 0.32;
+    const strength = openCanopy ? 0.42 : 0.88;
+
+    // Primary doublet
+    const rx = (x - hx) / ax;
+    const ry = (y - obsYCenter) / ay;
+    const rz = (z - hz) / az;
+    const r2 = Math.max(0.42, rx * rx + ry * ry + rz * rz);
+    const r5 = r2 * r2 * Math.sqrt(r2);
+    const r3 = r2 * Math.sqrt(r2);
+    const coef = uAbl * strength;
+    vx += coef * ((3 * rx * rx) / r5 - 1 / r3);
+    vy += coef * ((3 * rx * ry) / r5) * (ay / ax);
+    vz += coef * ((3 * rx * rz) / r5) * (az / ax);
+
+    // Mirror image doublet below ground plane (enforces no-penetration kinematic boundary at y = hy)
+    if (!openCanopy) {
+      const imgY = 2 * hy - obsYCenter;
+      const ryi = (y - imgY) / ay;
+      const r2i = Math.max(0.55, rx * rx + ryi * ryi + rz * rz);
+      const r5i = r2i * r2i * Math.sqrt(r2i);
+      const r3i = r2i * Math.sqrt(r2i);
+      const coefI = uAbl * strength * 0.72;
+      vx += coefI * ((3 * rx * rx) / r5i - 1 / r3i);
+      vy += coefI * ((3 * rx * ryi) / r5i) * (ay / ax);
+      vz += coefI * ((3 * rx * rz) / r5i) * (az / ax);
+    }
+
+    // Extra smooth separation acceleration over windward roof eave & side corners
+    const cornerDist2 = Math.pow((x - (hx - hw * 0.35)) / (hw * 0.65), 2)
+      + Math.pow((y - (hy + hh * 0.98)) / (hh * 0.42 + 0.25), 2)
+      + Math.pow((z - hz) / (hd * 0.85), 2);
+    if (cornerDist2 < 2.8) {
+      const jet = Math.exp(-cornerDist2 * 1.15);
+      vx += uAbl * 0.34 * jet;
+      vy += uAbl * 0.14 * jet * smoothstep(-hw * 0.6, hw * 0.2, -(x - hx));
+    }
+
+    // 4. Leeward Wake Velocity Deficit & Gentle Cavity Reattachment / Trailing Vortex Swirl
+    const dxWake = x - (hx + hw * 0.45);
+    const wakeLen = Math.max(2.4, hh * 2.2 + hw * 0.9);
+    if (dxWake > 0 && dxWake < wakeLen * 1.4) {
+      const uW = dxWake / wakeLen;
+      const inY = 1.0 - smoothstep(hh * 0.85, hh * 1.38, y - hy);
+      const inZ = Math.exp(-Math.pow((z - hz) / (hd * 0.68 + 0.35 * uW), 2));
+      const wakeEnv = Math.sin(clamp(uW, 0, 1) * Math.PI) * inY * inZ;
+      vx *= (1.0 - 0.42 * wakeEnv);
+      // Downward reattachment flow behind roof crest + subtle counter-rotating horseshoe vortex roll
+      vy -= uAbl * 0.22 * wakeEnv * (0.4 + 0.6 * clamp(uW, 0, 1));
+      const sideSign = z >= hz ? 1 : -1;
+      vz -= sideSign * uAbl * 0.14 * wakeEnv * (1.0 - 0.5 * clamp(uW, 0, 1));
+    }
+
+    // 5. Urban Context Ghost Building Deflections (Roughness C / D canyons)
+    for (let k = 0; k < cBoxes.length; k++) {
+      const cb = cBoxes[k];
+      const cx = (x - cb.x) / (cb.w * 0.65 + 0.25);
+      const cy = (y - (cb.y + cb.h * 0.5)) / (cb.h * 0.6 + 0.25);
+      const cz = (z - cb.z) / (cb.d * 0.65 + 0.25);
+      const cr2 = cx * cx + cy * cy + cz * cz;
+      if (cr2 < 4.5) {
+        const cr2c = Math.max(0.65, cr2);
+        const cr3 = cr2c * Math.sqrt(cr2c);
+        const cr5 = cr2c * cr3;
+        const cs = uAbl * 0.28;
+        vx += cs * ((3 * cx * cx) / cr5 - 1 / cr3);
+        vy += cs * ((3 * cx * cy) / cr5);
+        vz += cs * ((3 * cx * cz) / cr5);
+      }
+    }
+
+    // Guarantee forward advection without stagnation traps
+    vx = Math.max(0.24, vx);
+    return { vx, vy, vz, speedRatio: Math.hypot(vx, vy, vz) / Math.max(0.35, uAbl) };
+  }
+
+  // Push streamline point cleanly outside solid building volume & above terrain surface
+  function enforceBoundaries(pt) {
+    const g = smoothGround(pt.x, pt.z);
+    const minGround = g.h + 0.16;
+    if (pt.y < minGround) pt.y = minGround;
+
+    if (!openCanopy) {
+      const padX = hw * 0.54 + 0.14;
+      const padZ = hd * 0.54 + 0.14;
+      const topLim = hy + hh + 0.14;
+      if (Math.abs(pt.x - hx) < padX && Math.abs(pt.z - hz) < padZ && pt.y < topLim) {
+        const dTop = topLim - pt.y;
+        const dSide = padZ - Math.abs(pt.z - hz);
+        if (dTop <= dSide * 1.15) {
+          pt.y = topLim;
+        } else {
+          pt.z = hz + (pt.z >= hz ? padZ : -padZ);
+        }
+      }
+    } else {
+      // Open canopy: prevent clipping through the roof slab while allowing flow underneath
+      const roofBot = hy + hh * 0.72;
+      const roofTop = hy + hh + 0.14;
+      if (Math.abs(pt.x - hx) < hw * 0.54 && Math.abs(pt.z - hz) < hd * 0.54 && pt.y > roofBot && pt.y < roofTop) {
+        pt.y = (pt.y - roofBot) < (roofTop - pt.y) ? roofBot : roofTop;
+      }
+    }
+    pt.z = clamp(pt.z, -HALF_Z + 0.18, HALF_Z - 0.18);
+  }
+
+  // Construct focused multi-layer seed points at upwind inlet (concentrated near hero building corridor)
+  const seeds = [];
+  const baseAltLayers = [0.42, 1.05, 1.85, 2.75];
+  const heroCorridorZs = [-hd * 0.85, -hd * 0.42, -0.06, 0.06, hd * 0.42, hd * 0.85];
+  const outerZs = [-HALF_Z * 0.74, -HALF_Z * 0.46, HALF_Z * 0.46, HALF_Z * 0.74];
+
+  // Dense core sheet directly engaging the hero building (shows corner splitting + roof separation)
+  for (let li = 0; li < baseAltLayers.length; li++) {
+    const zList = (li === 0 || li === 1) ? heroCorridorZs : [-hd * 0.65, 0, hd * 0.65];
+    for (let zi = 0; zi < zList.length; zi++) {
+      seeds.push({
+        z: zList[zi] + (hash1(li * 31 + zi * 13) - 0.5) * 0.08,
+        alt: baseAltLayers[li],
+        halfW: li <= 1 ? 0.025 : 0.020,
+        phase: hash1(li * 57.3 + zi * 19.7)
+      });
+    }
+  }
+  // Ambient outer terrain sheets
+  for (let zi = 0; zi < outerZs.length; zi++) {
+    for (const alt of [0.65, 1.95]) {
+      seeds.push({
+        z: outerZs[zi],
+        alt,
+        halfW: 0.018,
+        phase: hash1(zi * 43.1 + alt * 29.3)
+      });
+    }
+  }
+
+  const maxSteps = 78;
+  const ds = 0.24;
   const positions = [];
   const uvs = [];
   const phases = [];
-  const speedups = [];
+  const speedRatios = [];
   const indices = [];
   let vertCursor = 0;
 
-  for (let i = 0; i < ribbonCount; i++) {
-    const laneZ = mix(-HALF_Z * 0.80, HALF_Z * 0.80, (i + 0.5) / ribbonCount) + (hash1(i * 17.3) - 0.5) * 0.36;
-    const altBase = mix(0.55, 2.85, hash1(i * 31.7 + 2.1));
-    const phase = hash1(i * 53.1);
-    const halfW = mix(0.013, 0.021, hash1(i * 71.9));
+  const upVec = new THREE.Vector3(0, 1, 0);
+  const tang = new THREE.Vector3();
+  const sideVec = new THREE.Vector3();
 
-    // Compute raw heights first, then smooth longitudinally so flow glides smoothly over seawalls/cliffs
-    const xs = new Float32Array(segs + 1);
-    const ys = new Float32Array(segs + 1);
-    const spds = new Float32Array(segs + 1);
-    const bldgH = heroBox.topY - heroBox.y;
+  for (let si = 0; si < seeds.length; si++) {
+    const sd = seeds[si];
+    const xStart = -HALF_X + 0.12;
+    const g0 = smoothGround(xStart, sd.z);
+    const pt = { x: xStart, y: g0.h + sd.alt, z: sd.z };
+    const pts = [];
+    const spds = [];
 
-    for (let s = 0; s <= segs; s++) {
-      const u = s / segs;
-      const x = mix(-HALF_X + 0.2, HALF_X - 0.2, u);
-      xs[s] = x;
-      const groundY = Math.max(tm.hasWater ? WATER_Y : -10, tm.heightAt(x, laneZ));
-      const dx = x - heroBox.x;
-      const dz = laneZ - heroBox.z;
-      const rx = heroBox.w * 0.85 + 0.85;
-      const rz = heroBox.d * 0.85 + 0.85;
-      const dist2 = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
-      const lift = dist2 < 3.0 ? Math.exp(-dist2 * 1.05) * Math.max(0.22, bldgH * 0.58) : 0;
-      ys[s] = groundY + altBase * (0.74 + 0.26 * (1 - clamp(groundY / 4.0, 0, 0.5))) + lift + Math.sin(u * 7.5 + phase * 6.28) * 0.03;
+    for (let step = 0; step <= maxSteps; step++) {
+      enforceBoundaries(pt);
+      const k1 = sampleVelocity(pt.x, pt.y, pt.z);
+      pts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+      spds.push(k1.speedRatio);
+      if (pt.x >= HALF_X - 0.15) break;
 
-      let speedup = 0;
-      if (tm.type === 'peak' || tm.type === 'slope') {
-        speedup = clamp(groundY / Math.max(1.2, tm.peakHeight) - 0.35, 0, 1) * 1.3;
-      } else if (tm.type === 'gorge' && Math.abs(laneZ) < 1.8) {
-        speedup = 0.72;
-      } else if (lift > 0.35) {
-        speedup = clamp(lift / 1.5, 0, 0.8);
-      }
-      spds[s] = speedup;
+      // 4th-order Runge-Kutta (RK4) integration step
+      const n1 = Math.hypot(k1.vx, k1.vy, k1.vz) || 1;
+      const dx1 = (k1.vx / n1) * ds, dy1 = (k1.vy / n1) * ds, dz1 = (k1.vz / n1) * ds;
+
+      const k2 = sampleVelocity(pt.x + dx1 * 0.5, pt.y + dy1 * 0.5, pt.z + dz1 * 0.5);
+      const n2 = Math.hypot(k2.vx, k2.vy, k2.vz) || 1;
+      const dx2 = (k2.vx / n2) * ds, dy2 = (k2.vy / n2) * ds, dz2 = (k2.vz / n2) * ds;
+
+      const k3 = sampleVelocity(pt.x + dx2 * 0.5, pt.y + dy2 * 0.5, pt.z + dz2 * 0.5);
+      const n3 = Math.hypot(k3.vx, k3.vy, k3.vz) || 1;
+      const dx3 = (k3.vx / n3) * ds, dy3 = (k3.vy / n3) * ds, dz3 = (k3.vz / n3) * ds;
+
+      const k4 = sampleVelocity(pt.x + dx3, pt.y + dy3, pt.z + dz3);
+      const n4 = Math.hypot(k4.vx, k4.vy, k4.vz) || 1;
+      const dx4 = (k4.vx / n4) * ds, dy4 = (k4.vy / n4) * ds, dz4 = (k4.vz / n4) * ds;
+
+      pt.x += (dx1 + 2 * dx2 + 2 * dx3 + dx4) / 6;
+      pt.y += (dy1 + 2 * dy2 + 2 * dy3 + dy4) / 6;
+      pt.z += (dz1 + 2 * dz2 + 2 * dz3 + dz4) / 6;
     }
 
-    // 3-pass Gaussian smoothing along streamline for silky potential-flow curvature
-    for (let pass = 0; pass < 3; pass++) {
-      const prev = ys.slice();
-      for (let s = 1; s < segs; s++) {
-        ys[s] = prev[s - 1] * 0.25 + prev[s] * 0.5 + prev[s + 1] * 0.25;
+    if (pts.length < 4) continue;
+    // 2-pass gentle Chaikin/Gaussian smoothing along integrated trajectory to remove any hard boundary snaps
+    for (let pass = 0; pass < 2; pass++) {
+      const snap = pts.map(p => p.clone());
+      for (let k = 1; k < pts.length - 1; k++) {
+        pts[k].x = snap[k - 1].x * 0.22 + snap[k].x * 0.56 + snap[k + 1].x * 0.22;
+        pts[k].y = snap[k - 1].y * 0.22 + snap[k].y * 0.56 + snap[k + 1].y * 0.22;
+        pts[k].z = snap[k - 1].z * 0.22 + snap[k].z * 0.56 + snap[k + 1].z * 0.22;
       }
     }
+    const count = pts.length;
+    for (let k = 0; k < count; k++) {
+      const pPrev = pts[Math.max(0, k - 1)];
+      const pNext = pts[Math.min(count - 1, k + 1)];
+      tang.subVectors(pNext, pPrev).normalize();
+      sideVec.crossVectors(tang, upVec);
+      if (sideVec.lengthSq() < 0.001) sideVec.set(0, 0, 1);
+      else sideVec.normalize();
+      // Tilt ribbon 45° between vertical & horizontal so it reads crisply from both 3/4 and plan angles
+      sideVec.addScaledVector(upVec, 0.85).normalize().multiplyScalar(sd.halfW);
 
-    for (let s = 0; s <= segs; s++) {
-      const u = s / segs;
-      positions.push(xs[s], ys[s] - halfW, laneZ);
-      positions.push(xs[s], ys[s] + halfW, laneZ);
+      const p = pts[k];
+      const u = k / (count - 1);
+      positions.push(p.x - sideVec.x, p.y - sideVec.y, p.z - sideVec.z);
+      positions.push(p.x + sideVec.x, p.y + sideVec.y, p.z + sideVec.z);
       uvs.push(u, 0, u, 1);
-      phases.push(phase, phase);
-      speedups.push(spds[s], spds[s]);
+      phases.push(sd.phase, sd.phase);
+      speedRatios.push(spds[k], spds[k]);
 
-      if (s < segs) {
-        const a = vertCursor + s * 2;
+      if (k < count - 1) {
+        const a = vertCursor + k * 2;
         const b = a + 1;
         const c = a + 2;
         const d = a + 3;
         indices.push(a, c, b, b, c, d);
       }
     }
-    vertCursor += (segs + 1) * 2;
+    vertCursor += count * 2;
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
-  geo.setAttribute('aSpeedup', new THREE.Float32BufferAttribute(speedups, 1));
+  geo.setAttribute('aSpeedRatio', new THREE.Float32BufferAttribute(speedRatios, 1));
   geo.setIndex(indices);
 
   const mat = new THREE.ShaderMaterial({
@@ -1343,8 +1692,9 @@ function buildWindStreamlines(tm, heroBox) {
     uniforms: {
       uTime: { value: 0 },
       uWindSpeed: { value: 1.0 },
-      uBaseColor: { value: new THREE.Color('#2E5D8C') },
-      uSurgeColor: { value: new THREE.Color('#C4672B') }
+      uSlowColor: { value: new THREE.Color('#476D94') },
+      uMidColor: { value: new THREE.Color('#1F6880') },
+      uFastColor: { value: new THREE.Color('#C85525') }
     }
   });
 
@@ -1390,12 +1740,27 @@ function drawDraftingTag(ctx, x, y, text, opts = {}) {
   ctx.restore();
 }
 
-function drawHudOverlay(ctx, cssW, cssH, s, tm, heroBox, camera, isSnapshot) {
+function drawHudOverlay(ctx, cssW, cssH, s, tm, heroBox, profileSys, camera, isSnapshot) {
   const ENGINE = root.GBWind && root.GBWind.ENGINE;
   if (!ENGINE || !tm || !heroBox) return;
   const isEn = s && s.lang === 'en';
   const zEval = Number((s && s.z) || 40);
   const topoRes = ENGINE.calcTopoEta((s && s.topo) || { type: 'flat' }, zEval);
+
+  // Clean Swiss drafting label above the 3D ABL Wind Profile curve at inlet
+  if (profileSys && profileSys.anchorTop) {
+    const pProf = project3D(profileSys.anchorTop, camera, cssW, cssH);
+    if (pProf && pProf.x > 40 && pProf.x < cssW - 40 && pProf.y > 46 && pProf.y < cssH - 40) {
+      const lbl = isEn
+        ? `ABL Profile · Class ${profileSys.cls} (α=${profileSys.alpha.toFixed(2)})`
+        : `${profileSys.cls}类风速剖面 (α=${profileSys.alpha.toFixed(2)})`;
+      drawDraftingTag(ctx, pProf.x, pProf.y, lbl, {
+        bg: 'rgba(255, 255, 255, 0.90)',
+        border: 'rgba(31, 78, 121, 0.28)',
+        color: '#1F4E79'
+      });
+    }
+  }
 
   // Clean Swiss wind direction arrow on left margin
   const arrowY = isSnapshot ? 54 : Math.min(138, cssH * 0.24);
@@ -1581,6 +1946,7 @@ function createStage(canvas, opts) {
   scene.add(worldRoot);
   let waterSys = null;
   let streamSys = null;
+  let profileSys = null;
   let currentTm = null;
   let currentHeroBox = null;
   let lastSceneKey = '';
@@ -1641,6 +2007,10 @@ function createStage(canvas, opts) {
       streamSys.mat.dispose();
       streamSys = null;
     }
+    if (profileSys) {
+      profileSys.dispose();
+      profileSys = null;
+    }
 
     currentTm = createTerrainModel(s);
     const terrainGroup = buildTerrainGroup(currentTm, mats);
@@ -1651,15 +2021,18 @@ function createStage(canvas, opts) {
     worldRoot.add(heroRes.group);
 
     const clearR = Math.max(currentHeroBox.w, currentHeroBox.d) * 0.72;
-    const contextGroup = buildContextGroup(currentTm, currentHeroBox.x, currentHeroBox.z, clearR, mats);
-    worldRoot.add(contextGroup);
+    const contextRes = buildContextGroup(currentTm, currentHeroBox.x, currentHeroBox.z, clearR, mats);
+    worldRoot.add(contextRes.group);
 
     if (currentTm.hasWater) {
       waterSys = createWaterSystem(currentTm, light);
       worldRoot.add(waterSys.group);
     }
 
-    streamSys = buildWindStreamlines(currentTm, currentHeroBox);
+    profileSys = buildWindProfile3D(currentTm);
+    worldRoot.add(profileSys.group);
+
+    streamSys = buildWindStreamlines(currentTm, currentHeroBox, contextRes.boxes);
     worldRoot.add(streamSys.mesh);
     frameDirty = true;
   }
@@ -1769,6 +2142,7 @@ function createStage(canvas, opts) {
     if (waterSys) {
       waterSys.group.visible = false;
       if (streamSys) streamSys.mesh.visible = false;
+      if (profileSys) profileSys.group.visible = false;
       renderer.clippingPlanes = [clipWaterPlane];
       renderer.setRenderTarget(waterSys.reflTarget);
       renderer.clear();
@@ -1777,6 +2151,7 @@ function createStage(canvas, opts) {
       renderer.clippingPlanes = [];
       waterSys.group.visible = true;
       if (streamSys) streamSys.mesh.visible = true;
+      if (profileSys) profileSys.group.visible = true;
 
       textureMatrix.copy(biasMatrix)
         .multiply(reflCamera.projectionMatrix)
@@ -1795,7 +2170,7 @@ function createStage(canvas, opts) {
     targetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     targetCtx.imageSmoothingEnabled = true;
     targetCtx.drawImage(glCanvas, 0, 0, cssW, cssH);
-    drawHudOverlay(targetCtx, cssW, cssH, s, currentTm, currentHeroBox, camera, isSnapshot);
+    drawHudOverlay(targetCtx, cssW, cssH, s, currentTm, currentHeroBox, profileSys, camera, isSnapshot);
     targetCtx.restore();
   }
 
@@ -1975,6 +2350,7 @@ function createStage(canvas, opts) {
       canvas.removeEventListener('wheel', onWheel);
       if (mqlReduce && mqlReduce.removeEventListener) mqlReduce.removeEventListener('change', onReduceChange);
       if (waterSys) waterSys.dispose();
+      if (profileSys) profileSys.dispose();
       if (streamSys) { streamSys.geo.dispose(); streamSys.mat.dispose(); }
       disposeObjectTree(worldRoot);
       Object.values(mats).forEach(m => m.dispose());

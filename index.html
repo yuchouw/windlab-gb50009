@@ -66,6 +66,30 @@
           </select>
         </label>
 
+        <div class="saved-configs-wrap">
+          <button type="button" class="btn-ghost saved-configs-trigger" id="saved-configs-btn" aria-expanded="false" aria-controls="saved-configs-popover">
+            <span data-i18n="btnSavedConfigs">方案存档</span>
+            <span class="tab-count-pill" id="saved-configs-count" hidden>0</span>
+          </button>
+          <div class="saved-configs-popover" id="saved-configs-popover" hidden role="dialog" aria-label="Saved parameter settings">
+            <div class="popover-head">
+              <strong data-i18n="savedModalTitle">保存与加载参数方案</strong>
+              <button type="button" class="popover-close-btn" id="saved-configs-close" aria-label="Close">×</button>
+            </div>
+            <div class="save-form-row">
+              <input type="text" id="save-config-name" placeholder="方案名称，如：深圳海岛高层" aria-label="Configuration name" />
+              <button type="button" class="btn-primary-sm" id="save-config-btn" data-i18n="btnSaveNow">保存当前</button>
+            </div>
+            <div class="saved-feedback" id="saved-configs-feedback" role="status" aria-live="polite"></div>
+            <div class="saved-list" id="saved-configs-list"></div>
+            <div class="saved-footer">
+              <button type="button" class="btn-ghost-xs" id="export-config-json-btn" data-i18n="btnExportJson">导出 JSON</button>
+              <button type="button" class="btn-ghost-xs" id="import-config-json-btn" data-i18n="btnImportJson">导入 JSON</button>
+              <input type="file" id="import-config-file" accept=".json,application/json" hidden />
+            </div>
+          </div>
+        </div>
+
         <div class="segmented" role="group" aria-label="Language switch">
           <button type="button" class="seg-btn is-active" data-lang="zh">中文</button>
           <button type="button" class="seg-btn" data-lang="en">EN</button>
@@ -361,7 +385,7 @@
 
           <div class="catalog-toolbar">
             <div class="category-tabs" id="category-tabs" role="tablist">
-              <button type="button" class="tab-btn is-active" data-cat="all" data-i18n="catAll">全部 43</button>
+              <button type="button" class="tab-btn is-active" data-cat="all" data-i18n="catAll">全部 44</button>
               <button type="button" class="tab-btn" data-cat="enclosed_roof" data-i18n="catEnclosed">封闭屋面 1-25</button>
               <button type="button" class="tab-btn" data-cat="open_canopy" data-i18n="catOpen">开敞顶盖 26-29</button>
               <button type="button" class="tab-btn" data-cat="plan_highrise" data-i18n="catPlan">平面高层 30-31</button>
@@ -379,7 +403,7 @@
             <div class="icon-grid-pane">
               <div class="pane-head">
                 <span class="pane-step">01 · <span data-i18n="paneCatalogTitle">选择体型图标</span></span>
-                <span class="pane-meta" id="catalog-match-count">43 项规范体型</span>
+                <span class="pane-meta" id="catalog-match-count">44 项规范体型</span>
               </div>
               <div class="shape-icon-grid" id="shape-icon-grid" role="listbox" aria-label="Shape factor type selector"></div>
             </div>
