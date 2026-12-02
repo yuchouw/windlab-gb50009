@@ -69,29 +69,45 @@
   }
 
   // =========================================================================
-  // 1. Uniform 56x40 Dark-Game Icon Renderer (Zero cramped text)
+  // 1. Uniform 56x40 Swiss Architectural Icon Renderer
   // =========================================================================
+  function themeSvgLight(markup) {
+    return String(markup)
+      .replace(/#FAF4EE|#F4EAE1/gi, '#18181B')
+      .replace(/#F5A65B/gi, '#1F4E79')
+      .replace(/#FCD38D/gi, '#1F4E79')
+      .replace(/#1A1226|#1E152C/gi, '#FFFFFF')
+      .replace(/#F97068/gi, '#B93A2B')
+      .replace(/#4FD1C5/gi, '#0F766E')
+      .replace(/#B8A3B8|#8B6D88/gi, '#7D786E')
+      .replace(/rgba\(245,\s*166,\s*91,/gi, 'rgba(31,78,121,')
+      .replace(/rgba\(246,\s*185,\s*133,/gi, 'rgba(24,24,27,')
+      .replace(/rgba\(79,\s*209,\s*197,/gi, 'rgba(15,118,110,')
+      .replace(/rgba\(249,\s*112,\s*104,/gi, 'rgba(185,58,43,')
+      .replace(/rgba\(184,\s*163,\s*184,/gi, 'rgba(125,120,110,');
+  }
+
   function iconWrap(body, opts) {
     const cfg = opts || {};
     const showWind = cfg.wind !== false;
     const groundY = cfg.groundY === undefined ? 34 : cfg.groundY;
     let out = '';
     if (groundY !== null) {
-      out += `<line x1="8" y1="${groundY}" x2="52" y2="${groundY}" stroke="rgba(246,185,133,0.36)" stroke-width="1.2" stroke-linecap="round"/>`;
+      out += `<line x1="8" y1="${groundY}" x2="52" y2="${groundY}" stroke="#C9C4B8" stroke-width="1.2" stroke-linecap="round"/>`;
     }
     if (showWind) {
       const wy = cfg.windY || 19;
-      out += `<path d="M3,${wy - 2.5} L9.5,${wy - 2.5} M7.2,${wy - 5} L10,${wy - 2.5} L7.2,${wy} M4,${wy + 3.2} L8.5,${wy + 3.2}" fill="none" stroke="#F5A65B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      out += `<path d="M3,${wy - 2.5} L9.5,${wy - 2.5} M7.2,${wy - 5} L10,${wy - 2.5} L7.2,${wy} M4,${wy + 3.2} L8.5,${wy + 3.2}" fill="none" stroke="#1F4E79" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
-    out += `<g fill="rgba(245,166,91,0.14)" stroke="#F4EAE1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+    out += `<g fill="rgba(31,78,121,0.08)" stroke="#18181B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${themeSvgLight(body)}</g>`;
     return `<svg viewBox="0 0 56 40" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${out}</svg>`;
   }
 
   // =========================================================================
-  // 2. Spacious 320x180 Dark-Game Blueprint Renderer
+  // 2. Spacious 320x180 Swiss Architectural Drafting Blueprint Renderer
   // =========================================================================
   const BP_GRID = (() => {
-    let g = '<g stroke="rgba(245,166,91,0.10)" stroke-width="1">';
+    let g = '<g stroke="rgba(24,24,27,0.055)" stroke-width="1">';
     for (let x = 40; x < 320; x += 40) {
       g += `<line x1="${x}" y1="8" x2="${x}" y2="172"/>`;
     }
@@ -99,21 +115,19 @@
       g += `<line x1="8" y1="${y}" x2="312" y2="${y}"/>`;
     }
     g += '</g>';
-    // Crisp drafting intersection ticks
-    g += '<g stroke="rgba(245,166,91,0.18)" stroke-width="1">';
+    g += '<g stroke="rgba(31,78,121,0.14)" stroke-width="1">';
     for (let x = 40; x < 320; x += 80) {
       for (let y = 30; y < 180; y += 60) {
         g += `<path d="M${x - 2.5},${y} L${x + 2.5},${y} M${x},${y - 2.5} L${x},${y + 2.5}"/>`;
       }
     }
     g += '</g>';
-    // Subtle warm amber HUD corner brackets
-    g += '<path d="M6,16 L6,6 L16,6 M304,6 L314,6 L314,16 M6,164 L6,174 L16,174 M304,174 L314,174 L314,164" fill="none" stroke="rgba(245,166,91,0.32)" stroke-width="1.2" stroke-linecap="round"/>';
+    g += '<path d="M6,16 L6,6 L16,6 M304,6 L314,6 L314,16 M6,164 L6,174 L16,174 M304,174 L314,174 L314,164" fill="none" stroke="rgba(24,24,27,0.22)" stroke-width="1.1" stroke-linecap="round"/>';
     return g;
   })();
 
   function svgWrap(body, viewBox = '0 0 320 180') {
-    return `<svg viewBox="${viewBox}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${BP_GRID}<g font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif">${body}</g></svg>`;
+    return `<svg viewBox="${viewBox}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${BP_GRID}<g font-family="Plus Jakarta Sans, Noto Sans SC, sans-serif">${themeSvgLight(body)}</g></svg>`;
   }
 
   function groundLine(y = 146, x1 = 20, x2 = 300) {
@@ -121,8 +135,8 @@
     for (let x = x1 + 8; x < x2 - 4; x += 16) {
       ticks += `M${x},${y} L${x - 4},${y + 5} `;
     }
-    return `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="rgba(246,185,133,0.48)" stroke-width="1.5" stroke-linecap="round"/>` +
-      `<path d="${ticks.trim()}" fill="none" stroke="rgba(246,185,133,0.18)" stroke-width="1"/>`;
+    return `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#9A958B" stroke-width="1.4" stroke-linecap="round"/>` +
+      `<path d="${ticks.trim()}" fill="none" stroke="rgba(24,24,27,0.18)" stroke-width="1"/>`;
   }
 
   function windArrow(x1 = 14, y = 84, x2 = 52) {
@@ -130,11 +144,11 @@
     const tipX = x2;
     const shaftEnd = x2 - 6;
     return `<g>` +
-      `<line x1="${x1}" y1="${yy}" x2="${shaftEnd}" y2="${yy}" stroke="rgba(245,166,91,0.28)" stroke-width="5.2" stroke-linecap="round"/>` +
-      `<line x1="${x1}" y1="${yy}" x2="${shaftEnd}" y2="${yy}" stroke="#F5A65B" stroke-width="2.2" stroke-linecap="round"/>` +
-      `<polygon points="${tipX},${yy} ${tipX - 8},${f1(y - 4.2)} ${tipX - 6.2},${yy} ${tipX - 8},${f1(y + 4.2)}" fill="#F5A65B"/>` +
-      `<line x1="${x1 + 3}" y1="${f1(y - 10)}" x2="${shaftEnd - 8}" y2="${f1(y - 10)}" stroke="rgba(245,166,91,0.44)" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="6,4"/>` +
-      `<line x1="${x1 + 6}" y1="${f1(y + 10)}" x2="${shaftEnd - 6}" y2="${f1(y + 10)}" stroke="rgba(245,166,91,0.44)" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="6,4"/>` +
+      `<line x1="${x1}" y1="${yy}" x2="${shaftEnd}" y2="${yy}" stroke="rgba(31,78,121,0.16)" stroke-width="4.8" stroke-linecap="round"/>` +
+      `<line x1="${x1}" y1="${yy}" x2="${shaftEnd}" y2="${yy}" stroke="#1F4E79" stroke-width="2" stroke-linecap="round"/>` +
+      `<polygon points="${tipX},${yy} ${tipX - 8},${f1(y - 4.0)} ${tipX - 6.2},${yy} ${tipX - 8},${f1(y + 4.0)}" fill="#1F4E79"/>` +
+      `<line x1="${x1 + 3}" y1="${f1(y - 10)}" x2="${shaftEnd - 8}" y2="${f1(y - 10)}" stroke="rgba(31,78,121,0.34)" stroke-width="1.15" stroke-linecap="round" stroke-dasharray="6,4"/>` +
+      `<line x1="${x1 + 6}" y1="${f1(y + 10)}" x2="${shaftEnd - 6}" y2="${f1(y + 10)}" stroke="rgba(31,78,121,0.34)" stroke-width="1.15" stroke-linecap="round" stroke-dasharray="6,4"/>` +
       `</g>`;
   }
 
@@ -149,8 +163,8 @@
   function muTag(x, y, val, customText) {
     const num = Number(val);
     const text = customText || fmtMu(num);
-    const color = num > 0.001 ? '#F97068' : num < -0.001 ? '#4FD1C5' : '#B8A3B8';
-    const border = num > 0.001 ? 'rgba(249,112,104,0.68)' : num < -0.001 ? 'rgba(79,209,197,0.68)' : 'rgba(184,163,184,0.45)';
+    const color = num > 0.001 ? '#B93A2B' : num < -0.001 ? '#0F766E' : '#5F5C55';
+    const border = num > 0.001 ? 'rgba(185,58,43,0.45)' : num < -0.001 ? 'rgba(15,118,110,0.45)' : 'rgba(24,24,27,0.22)';
     const fs = 10.5;
     const pillH = 19;
     const pillW = Math.max(40, Math.ceil(approxTextWidth(text, fs) + 12));
@@ -159,7 +173,7 @@
     const rx = f1(cx - pillW / 2);
     const ry = f1(cy - pillH / 2);
     return `<g>` +
-      `<rect x="${rx}" y="${ry}" width="${pillW}" height="${pillH}" rx="5" fill="#1A1226" fill-opacity="0.93" stroke="${border}" stroke-width="1.15"/>` +
+      `<rect x="${rx}" y="${ry}" width="${pillW}" height="${pillH}" rx="4" fill="#FFFFFF" fill-opacity="0.96" stroke="${border}" stroke-width="1.1"/>` +
       `<text x="${f1(cx)}" y="${f1(cy + 3.6)}" fill="${color}" font-size="${fs}" font-weight="700" text-anchor="middle">${text}</text>` +
       `</g>`;
   }
@@ -171,8 +185,8 @@
     const cx = clamp(numOr(x, 160), w / 2 + 6, 314 - w / 2);
     const cy = clamp(numOr(y, 165), h / 2 + 4, 176 - h / 2);
     return `<g>` +
-      `<rect x="${f1(cx - w / 2)}" y="${f1(cy - h / 2)}" width="${w}" height="${h}" rx="4" fill="#1A1226" fill-opacity="0.9" stroke="rgba(245,166,91,0.34)" stroke-width="1"/>` +
-      `<text x="${f1(cx)}" y="${f1(cy + 3.2)}" fill="#FCD38D" font-size="${fs}" font-weight="600" text-anchor="middle">${text}</text>` +
+      `<rect x="${f1(cx - w / 2)}" y="${f1(cy - h / 2)}" width="${w}" height="${h}" rx="4" fill="#F6F5F1" stroke="#D5D1C8" stroke-width="1"/>` +
+      `<text x="${f1(cx)}" y="${f1(cy + 3.2)}" fill="#1F4E79" font-size="${fs}" font-weight="600" text-anchor="middle">${text}</text>` +
       `</g>`;
   }
 
@@ -184,12 +198,12 @@
   function angleArc(vx, vy, alphaDeg, r = 24) {
     const a = clamp(numOr(alphaDeg, 0), 0, 72);
     const refEnd = f1(vx + r + 10);
-    let out = `<line x1="${f1(vx)}" y1="${f1(vy)}" x2="${refEnd}" y2="${f1(vy)}" stroke="rgba(245,166,91,0.42)" stroke-width="1" stroke-dasharray="3,3"/>`;
+    let out = `<line x1="${f1(vx)}" y1="${f1(vy)}" x2="${refEnd}" y2="${f1(vy)}" stroke="rgba(31,78,121,0.36)" stroke-width="1" stroke-dasharray="3,3"/>`;
     if (a >= 3) {
       const rad = (a * Math.PI) / 180;
       const ex = f1(vx + r * Math.cos(rad));
       const ey = f1(vy - r * Math.sin(rad));
-      out += `<path d="M${f1(vx + r)},${f1(vy)} A${r},${r} 0 0 0 ${ex},${ey}" fill="none" stroke="#F5A65B" stroke-width="1.35"/>`;
+      out += `<path d="M${f1(vx + r)},${f1(vy)} A${r},${r} 0 0 0 ${ex},${ey}" fill="none" stroke="#1F4E79" stroke-width="1.3"/>`;
     }
     return out;
   }
@@ -197,7 +211,7 @@
   function makeBlueprintElevation(roofPath, groundY = 146, labels = [], extraSvg = '', windY = 82) {
     let body = groundLine(groundY);
     body += windArrow(14, windY, 52);
-    body += `<path d="${roofPath}" fill="rgba(245,166,91,0.12)" stroke="#FAF4EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    body += `<path d="${roofPath}" fill="rgba(31,78,121,0.08)" stroke="#18181B" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>`;
     if (extraSvg) body += extraSvg;
     for (const lb of labels) {
       body += muTag(lb[0], lb[1], lb[2], lb[3]);

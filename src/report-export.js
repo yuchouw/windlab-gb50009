@@ -308,7 +308,7 @@
     return lines.join('\n');
   }
 
-  function buildSlidePreviewHtml(ctx, thumbDataUrl, theme = 'dark') {
+  function buildSlidePreviewHtml(ctx, thumbDataUrl, theme = 'light') {
     const m = computeSummaryModel(ctx);
     const themeClass = theme === 'light' ? 'is-light' : 'is-dark';
     const topRows = m.rows.slice(0, 8);
@@ -335,7 +335,7 @@
         <div class="ppt-slide-grid">
           <div class="ppt-slide-left">
             <div class="ppt-snap-frame">
-              ${thumbDataUrl ? `<img class="ppt-pixel-snap" id="ppt-slide-snap-img" src="${thumbDataUrl}" alt="HD-2D twilight pixel-art terrain snapshot"/>` : ''}
+              ${thumbDataUrl ? `<img class="ppt-pixel-snap" id="ppt-slide-snap-img" src="${thumbDataUrl}" alt="Three.js architectural maquette wind simulation snapshot"/>` : ''}
             </div>
             <div class="ppt-kpi-grid">
               <div><span>基本风压 w₀</span><strong>${fmt(m.pInfo.w0, 2)} kN/m²</strong></div>
@@ -364,62 +364,39 @@
    * Render a crisp 1920x1080 Presentation Slide PNG (Warm Twilight Plum + Solar Amber OR Clean Light)
    * embedding the UNBLURRED HD-2D twilight pixel-art terrain canvas snapshot.
    */
-  function exportSlidePng(ctx, pixelSnapCanvas, theme = 'dark') {
+  function exportSlidePng(ctx, pixelSnapCanvas, theme = 'light') {
     const m = computeSummaryModel(ctx);
-    const isDark = theme !== 'light';
+    const isDark = theme === 'dark';
     const canvas = document.createElement('canvas');
     canvas.width = 1920;
     canvas.height = 1080;
     const c = canvas.getContext('2d');
 
     if (isDark) {
-      // Warm twilight plum atmospheric gradient backdrop (zero spaced dots)
       const bgGrad = c.createLinearGradient(0, 0, 1920, 1080);
-      bgGrad.addColorStop(0, '#171026');
-      bgGrad.addColorStop(0.55, '#110D1B');
-      bgGrad.addColorStop(1, '#1E142D');
+      bgGrad.addColorStop(0, '#1B1D22');
+      bgGrad.addColorStop(1, '#262930');
       c.fillStyle = bgGrad;
       c.fillRect(0, 0, 1920, 1080);
-
-      // Soft warm solar amber atmospheric glow
-      const glow = c.createRadialGradient(340, 110, 10, 340, 110, 680);
-      glow.addColorStop(0, 'rgba(245, 166, 91, 0.18)');
-      glow.addColorStop(0.55, 'rgba(249, 112, 104, 0.06)');
-      glow.addColorStop(1, 'rgba(17, 13, 27, 0)');
-      c.fillStyle = glow;
-      c.fillRect(0, 0, 1920, 1080);
-
-      // Subtle warm twilight bottom glow
-      const lowGlow = c.createRadialGradient(1560, 980, 10, 1560, 980, 620);
-      lowGlow.addColorStop(0, 'rgba(249, 112, 104, 0.11)');
-      lowGlow.addColorStop(1, 'rgba(17, 13, 27, 0)');
-      c.fillStyle = lowGlow;
-      c.fillRect(0, 0, 1920, 1080);
-
-      // Top solar amber accent bar
-      const topBar = c.createLinearGradient(0, 0, 1920, 0);
-      topBar.addColorStop(0, '#FCD38D');
-      topBar.addColorStop(0.5, '#F5A65B');
-      topBar.addColorStop(1, '#F97068');
-      c.fillStyle = topBar;
-      c.fillRect(0, 0, 1920, 10);
+      c.fillStyle = '#5B8EC9';
+      c.fillRect(0, 0, 1920, 8);
     } else {
-      c.fillStyle = '#F8FAFC';
+      c.fillStyle = '#F7F6F3';
       c.fillRect(0, 0, 1920, 1080);
-      c.fillStyle = '#B45309';
-      c.fillRect(0, 0, 1920, 12);
+      c.fillStyle = '#1F4E79';
+      c.fillRect(0, 0, 1920, 8);
     }
 
-    const ink = isDark ? '#FAF4EE' : '#0F172A';
-    const muted = isDark ? '#BEA9BE' : '#475569';
-    const cardBg = isDark ? '#1A1228' : '#FFFFFF';
-    const cardBorder = isDark ? 'rgba(246, 185, 133, 0.28)' : '#CBD5E1';
-    const headerRowBg = isDark ? '#241838' : '#FFF7ED';
-    const zebraBg = isDark ? 'rgba(36, 24, 56, 0.45)' : '#F8FAFC';
-    const accent = isDark ? '#F5A65B' : '#B45309';
-    const gold = isDark ? '#FCD38D' : '#B45309';
-    const posCol = isDark ? '#F97068' : '#BE123C';
-    const negCol = isDark ? '#4FD1C5' : '#0F766E';
+    const ink = isDark ? '#F4F4F5' : '#18181B';
+    const muted = isDark ? '#A1A1AA' : '#5F5C55';
+    const cardBg = isDark ? '#23262C' : '#FFFFFF';
+    const cardBorder = isDark ? '#363A42' : '#E2DFD7';
+    const headerRowBg = isDark ? '#2C3038' : '#F6F5F1';
+    const zebraBg = isDark ? 'rgba(255, 255, 255, 0.03)' : '#FAF9F6';
+    const accent = isDark ? '#7AA7D9' : '#1F4E79';
+    const gold = isDark ? '#E2A86B' : '#9A4D16';
+    const posCol = isDark ? '#F87171' : '#B93A2B';
+    const negCol = isDark ? '#5EEAD4' : '#0F766E';
 
     // Header Title
     c.fillStyle = ink;

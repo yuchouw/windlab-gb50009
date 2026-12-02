@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
 
-  const { DATA, ENGINE, CATALOG, TERRAIN_STAGE, REPORT } = root.GBWind;
+  const { DATA, ENGINE, CATALOG, REPORT } = root.GBWind;
 
   const I18N = {
     zh: {
@@ -22,13 +22,13 @@
       stageEditHint: '调参 →',
       dockRough: '粗糙度',
       dockTopo: '地形',
-      dockMood: '光影',
+      dockMood: '日光',
       dockPos: '位置',
-      dockShape: '建筑变形',
-      moodSunrise: '日出',
-      moodSunset: '日落',
-      moodLantern: '夜灯',
-      moodCycle: '循环',
+      dockShape: '模型形态',
+      moodSunrise: '柔阴',
+      moodSunset: '日光',
+      moodLantern: '午后',
+      moodCycle: '巡航',
       btnResetView: '视角复位',
       posA: 'A',
       posABShort: '中坡',
@@ -114,15 +114,15 @@
       thWd: 'w_d (kN/m²)',
       thBar: '风压方向',
       summaryTitle: '结构计算书与汇报演示摘要导出',
-      summaryDesc: '嵌入未模糊的高清暮光像素实景图，支持 1920×1080 PNG 导出及白底规范表格一键粘贴至 Word / WPS。',
+      summaryDesc: '嵌入高清三维建筑模型视图，支持 1920×1080 PNG 汇报卡导出及白底规范计算表一键粘贴至 Word / WPS。',
       lblProjectName: '项目名称',
       lblEngineer: '计算/校对人',
       lblDate: '计算日期',
       tabReport: '计算书报告 (Word)',
       tabSlide: '汇报演示卡 (PPT 16:9)',
       tabMarkdown: 'Markdown 文本',
-      slideDark: '暮光深色',
-      slideLight: '浅色汇报',
+      slideDark: '深灰展示版',
+      slideLight: '浅色建筑版',
       btnCopySummary: '复制当前摘要',
       btnDownloadPng: '下载高清 PNG (1920×1080)',
       btnPrintPdf: '打印 / 另存 PDF'
@@ -143,11 +143,11 @@
       dockTopo: 'Topo',
       dockMood: 'Light',
       dockPos: 'Pos',
-      dockShape: 'Morph',
-      moodSunrise: 'Sunrise',
-      moodSunset: 'Sunset',
-      moodLantern: 'Lantern',
-      moodCycle: 'Auto',
+      dockShape: 'Model',
+      moodSunrise: 'Overcast',
+      moodSunset: 'Daylight',
+      moodLantern: 'Afternoon',
+      moodCycle: 'Cycle',
       btnResetView: 'Reset view',
       posA: 'A',
       posABShort: 'Mid',
@@ -233,15 +233,15 @@
       thWd: 'w_d (kN/m²)',
       thBar: 'Direction',
       summaryTitle: 'Calculation Report & Presentation Export',
-      summaryDesc: 'Embeds the crisp unblurred HD-2D twilight pixel-art snapshot into 16:9 PNG slides and copies formal white-background tables for Word / WPS.',
+      summaryDesc: 'Embeds the high-resolution Three.js architectural maquette into 16:9 PNG slides and copies formal tables for Word / WPS.',
       lblProjectName: 'Project Name',
       lblEngineer: 'Engineer',
       lblDate: 'Date',
       tabReport: 'Report (Word)',
       tabSlide: 'Slide (PPT 16:9)',
       tabMarkdown: 'Markdown',
-      slideDark: 'Twilight Dark',
-      slideLight: 'Light Deck',
+      slideDark: 'Slate Dark',
+      slideLight: 'Light Swiss',
       btnCopySummary: 'Copy Summary',
       btnDownloadPng: 'Download PNG (1920×1080)',
       btnPrintPdf: 'Print / PDF'
@@ -295,7 +295,7 @@
     expandedRows: new Set(),
     expandedRowsSeeded: false,
     exportMode: 'slide',
-    slideTheme: 'dark',
+    slideTheme: 'light',
     meta: {
       projectName: '山脊观景平台与配套建筑',
       engineer: '结构工程组',
@@ -311,15 +311,15 @@
     const isTall = item.category === 'plan_highrise' || item.category === 'structures';
     if (isTall) {
       return `<svg viewBox="0 0 56 40" width="56" height="40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <line x1="6" y1="35" x2="50" y2="35" stroke="#8D7893" stroke-width="1.4" stroke-linecap="round"/>
-        <rect x="20" y="7" width="16" height="28" rx="1.5" fill="rgba(245,166,91,0.14)" stroke="#F4EAE1" stroke-width="1.8"/>
-        <path d="M8,18 L15,18 M12,15 L15,18 L12,21" fill="none" stroke="#F5A65B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="6" y1="35" x2="50" y2="35" stroke="#C9C4B8" stroke-width="1.3" stroke-linecap="round"/>
+        <rect x="20" y="7" width="16" height="28" rx="1.5" fill="rgba(31,78,121,0.08)" stroke="#18181B" stroke-width="1.6"/>
+        <path d="M8,18 L15,18 M12,15 L15,18 L12,21" fill="none" stroke="#1F4E79" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>`;
     }
     return `<svg viewBox="0 0 56 40" width="56" height="40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <line x1="6" y1="35" x2="50" y2="35" stroke="#8D7893" stroke-width="1.4" stroke-linecap="round"/>
-      <path d="M16,35 L16,19 L28,10 L40,19 L40,35 Z" fill="rgba(245,166,91,0.14)" stroke="#F4EAE1" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M7,21 L13,21 M10.5,18.5 L13,21 L10.5,23.5" fill="none" stroke="#F5A65B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="6" y1="35" x2="50" y2="35" stroke="#C9C4B8" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M16,35 L16,19 L28,10 L40,19 L40,35 Z" fill="rgba(31,78,121,0.08)" stroke="#18181B" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M7,21 L13,21 M10.5,18.5 L13,21 L10.5,23.5" fill="none" stroke="#1F4E79" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`;
   }
 
@@ -1017,43 +1017,38 @@
     for (let i = 0; i <= 4; i++) {
       const zv = (maxZ * i) / 4;
       const yy = yOf(zv);
-      gridLines += `<line x1="${pad.l}" y1="${yy}" x2="${W - pad.r}" y2="${yy}" stroke="rgba(246,185,133,0.14)" stroke-width="1"/>`;
-      gridLines += `<text x="${pad.l - 7}" y="${yy + 3}" text-anchor="end" font-size="10.5" fill="#BEA9BE">${zv.toFixed(0)}m</text>`;
+      gridLines += `<line x1="${pad.l}" y1="${yy}" x2="${W - pad.r}" y2="${yy}" stroke="#E6E3DC" stroke-width="1"/>`;
+      gridLines += `<text x="${pad.l - 7}" y="${yy + 3}" text-anchor="end" font-size="10.5" fill="#5F5C55">${zv.toFixed(0)}m</text>`;
     }
     const stepX = maxVal > 6 ? 2 : 1;
     for (let v = 0; v <= Math.floor(maxVal); v += stepX) {
       const xx = xOf(v);
-      gridLines += `<line x1="${xx}" y1="${pad.t}" x2="${xx}" y2="${H - pad.b}" stroke="rgba(246,185,133,0.14)" stroke-width="1"/>`;
-      gridLines += `<text x="${xx}" y="${H - pad.b + 16}" text-anchor="middle" font-size="10.5" fill="#BEA9BE">${v.toFixed(1)}</text>`;
+      gridLines += `<line x1="${xx}" y1="${pad.t}" x2="${xx}" y2="${H - pad.b}" stroke="#E6E3DC" stroke-width="1"/>`;
+      gridLines += `<text x="${xx}" y="${H - pad.b + 16}" text-anchor="middle" font-size="10.5" fill="#5F5C55">${v.toFixed(1)}</text>`;
     }
 
     host.innerHTML = `
       <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="effAreaGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#F5A65B" stop-opacity="0.04"/>
-            <stop offset="100%" stop-color="#F5A65B" stop-opacity="0.24"/>
+            <stop offset="0%" stop-color="#1F4E79" stop-opacity="0.03"/>
+            <stop offset="100%" stop-color="#1F4E79" stop-opacity="0.16"/>
           </linearGradient>
-          <filter id="amberGlow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="2.4" result="blur"/>
-            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
         </defs>
-        <!-- Clear top legend strip above plot area (y < pad.t) -->
-        <line x1="${pad.l}" y1="14" x2="${pad.l + 18}" y2="14" stroke="#F5A65B" stroke-width="2.5"/>
-        <text x="${pad.l + 24}" y="17.5" text-anchor="start" font-size="10.5" font-weight="700" fill="#FCD38D">${isEn ? 'Solid: η·μ_z' : '实线: 修正 η·μ_z'}</text>
-        <line x1="${W - pad.r - 114}" y1="14" x2="${W - pad.r - 96}" y2="14" stroke="#BEA9BE" stroke-width="1.8" stroke-dasharray="4,3"/>
-        <text x="${W - pad.r}" y="17.5" text-anchor="end" font-size="10.5" font-weight="600" fill="#BEA9BE">${isEn ? 'Dashed: Flat μ_z' : '虚线: 平坦 μ_z'}</text>
+        <line x1="${pad.l}" y1="14" x2="${pad.l + 18}" y2="14" stroke="#1F4E79" stroke-width="2.4"/>
+        <text x="${pad.l + 24}" y="17.5" text-anchor="start" font-size="10.5" font-weight="700" fill="#1F4E79">${isEn ? 'Solid: η·μ_z' : '实线: 修正 η·μ_z'}</text>
+        <line x1="${W - pad.r - 114}" y1="14" x2="${W - pad.r - 96}" y2="14" stroke="#8D8980" stroke-width="1.6" stroke-dasharray="4,3"/>
+        <text x="${W - pad.r}" y="17.5" text-anchor="end" font-size="10.5" font-weight="600" fill="#5F5C55">${isEn ? 'Dashed: Flat μ_z' : '虚线: 平坦 μ_z'}</text>
         ${gridLines}
-        <line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="rgba(246,185,133,0.45)" stroke-width="1.2"/>
-        <line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="rgba(246,185,133,0.45)" stroke-width="1.2"/>
+        <line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#B8B3A8" stroke-width="1.2"/>
+        <line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#B8B3A8" stroke-width="1.2"/>
         <path d="${areaPath}" fill="url(#effAreaGrad)"/>
-        <polyline fill="none" stroke="#BEA9BE" stroke-width="1.8" stroke-dasharray="5,4" points="${flatPts}"/>
-        <polyline fill="none" stroke="#F5A65B" stroke-width="2.6" filter="url(#amberGlow)" points="${effPts}"/>
-        <line x1="${pad.l}" y1="${cy}" x2="${cx}" y2="${cy}" stroke="rgba(249,112,104,0.48)" stroke-width="1" stroke-dasharray="3,3"/>
-        <circle cx="${cx}" cy="${cy}" r="7.5" fill="rgba(249,112,104,0.24)"/>
-        <circle cx="${cx}" cy="${cy}" r="4.2" fill="#F97068" stroke="#110D1B" stroke-width="1.5"/>
-        <text x="${W / 2}" y="${H - 5}" text-anchor="middle" font-size="10.5" fill="#BEA9BE">${isEn ? 'Exposure Coefficient (μ_z vs η·μ_z)' : '风压高度变化系数 (μ_z 与 η·μ_z)'}</text>
+        <polyline fill="none" stroke="#8D8980" stroke-width="1.6" stroke-dasharray="5,4" points="${flatPts}"/>
+        <polyline fill="none" stroke="#1F4E79" stroke-width="2.4" points="${effPts}"/>
+        <line x1="${pad.l}" y1="${cy}" x2="${cx}" y2="${cy}" stroke="rgba(185,58,43,0.45)" stroke-width="1" stroke-dasharray="3,3"/>
+        <circle cx="${cx}" cy="${cy}" r="7" fill="rgba(185,58,43,0.16)"/>
+        <circle cx="${cx}" cy="${cy}" r="4" fill="#B93A2B" stroke="#FFFFFF" stroke-width="1.5"/>
+        <text x="${W / 2}" y="${H - 5}" text-anchor="middle" font-size="10.5" fill="#5F5C55">${isEn ? 'Exposure Coefficient (μ_z vs η·μ_z)' : '风压高度变化系数 (μ_z 与 η·μ_z)'}</text>
       </svg>
     `;
     document.getElementById('profile-meta-note').textContent = `z=${state.site.z}m · μ_z=${curPt.muZFlat.toFixed(2)} · η·μ_z=${curPt.muZEff.toFixed(2)}`;
@@ -1421,6 +1416,16 @@
       });
     }
 
+    const dockToggleBtn = document.getElementById('stage-dock-toggle');
+    const bottomDock = document.getElementById('stage-bottom-dock');
+    if (dockToggleBtn && bottomDock) {
+      dockToggleBtn.addEventListener('click', () => {
+        const compact = bottomDock.classList.toggle('is-compact');
+        dockToggleBtn.textContent = compact ? '▴' : '▾';
+        dockToggleBtn.setAttribute('aria-expanded', compact ? 'false' : 'true');
+      });
+    }
+
     // Roughness controls (synced across Tab 1 & Tab 2)
     document.querySelectorAll('[data-roughness]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1632,32 +1637,41 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  function bootApp() {
     buildCityDropdowns();
     populateQuickShapeSelect();
     renderTopoParamsControls();
     bindEvents();
 
     const canvas = document.getElementById('terrain-canvas');
-    stageController = TERRAIN_STAGE.createStage(canvas, {
-      getState: () => ({
-        ...state.site,
-        lang: state.lang,
-        sceneMood: state.sceneMood,
-        shapeVisual: getFocusedShapeVisual()
-      }),
-      onDragPosition: (pos) => {
-        state.site.topo.pos = pos;
-        recomputeAndRender();
-      },
-      onDragSeaDist: (km) => {
-        state.site.topo.seaDistKm = km;
-        renderTopoParamsControls();
-        recomputeAndRender();
-      }
-    });
+    const stageMod = root.GBWind && root.GBWind.TERRAIN_STAGE;
+    if (stageMod && typeof stageMod.createStage === 'function') {
+      stageController = stageMod.createStage(canvas, {
+        getState: () => ({
+          ...state.site,
+          lang: state.lang,
+          sceneMood: state.sceneMood,
+          shapeVisual: getFocusedShapeVisual()
+        }),
+        onDragPosition: (pos) => {
+          state.site.topo.pos = pos;
+          recomputeAndRender();
+        },
+        onDragSeaDist: (km) => {
+          state.site.topo.seaDistKm = km;
+          renderTopoParamsControls();
+          recomputeAndRender();
+        }
+      });
+    }
 
     setActiveTab('stage');
     initSelectionsPreset('mountain_canopy');
-  });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootApp);
+  } else {
+    bootApp();
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

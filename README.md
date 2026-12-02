@@ -1,6 +1,6 @@
 # WINDLAB · GB 50009-2012 Wind Load Studio
 
-Interactive web studio for calculating structural and cladding wind loads per **GB 50009-2012** (*Load Code for the Design of Building Structures*), featuring a live HD-2D terrain/wind visualization stage, 43 parametric shape factor templates (Tables 8.3.1 & 8.3.3), expandable step-by-step calculation derivations, and Word / 16:9 Slide / Markdown export.
+Interactive web studio for calculating structural and cladding wind loads per **GB 50009-2012** (*Load Code for the Design of Building Structures*), featuring a Three.js **Architectural Maquette (Swiss Daylight)** 3D viewport with real-time planar water reflections, 43 parametric shape factor templates (Tables 8.3.1 & 8.3.3), expandable step-by-step calculation derivations, and Word / 16:9 Slide / Markdown export.
 
 ## Features
 

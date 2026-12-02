@@ -3,47 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>风载工坊 WINDLAB · GB 50009-2012 暮光像素风荷载工坊</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23251738'/%3E%3Cstop offset='0.62' stop-color='%236B3654'/%3E%3Cstop offset='1' stop-color='%23F5A65B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='url(%23g)'/%3E%3Ccircle cx='12' cy='18' r='5' fill='%23FCD38D'/%3E%3Cpath d='M3,29 L3,21 L7,21 L7,17 L10,17 L10,24 L15,24 L15,12 L19,12 L19,8 L21,8 L21,12 L24,12 L24,19 L29,19 L29,29 Z' fill='%23140E21'/%3E%3Crect x='19.5' y='6' width='1.6' height='2.2' fill='%23FCD38D'/%3E%3Crect x='17' y='15' width='1.8' height='1.8' fill='%23F5A65B'/%3E%3Crect x='20.5' y='15' width='1.8' height='1.8' fill='%23FCD38D'/%3E%3Crect x='17' y='19' width='1.8' height='1.8' fill='%23FCD38D'/%3E%3C/svg%3E" />
+  <title>风载工坊 WINDLAB · GB 50009-2012 建筑风荷载计算工坊</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F7F6F3' stroke='%23D6D3CB'/%3E%3Cpath d='M6,25 L6,15 L14,10 L22,15 L22,25 Z' fill='%23FFFFFF' stroke='%2318181B' stroke-width='1.5'/%3E%3Cpath d='M3,12 L11,12 M8.5,9.5 L11.5,12 L8.5,14.5' fill='none' stroke='%231F4E79' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script defer src="src/code-data.js"></script>
   <script defer src="src/wind-engine.js"></script>
   <script defer src="src/shape-catalog.js"></script>
-  <script defer src="src/terrain-stage.js"></script>
   <script defer src="src/report-export.js"></script>
-  <script defer src="src/app.js"></script>
+  <script type="module" src="src/terrain-stage.js"></script>
+  <script type="module" src="src/app.js"></script>
 </head>
 <body data-tab="stage">
-  <!-- Full-Screen Fixed Living HD-2D Pixel-Art Stage Backdrop -->
+  <!-- Full-Screen Architectural Maquette 3D Stage -->
   <div id="stage-backdrop" class="stage-backdrop">
-    <canvas id="terrain-canvas" aria-label="Interactive full-screen HD-2D twilight pixel-art wind simulation"></canvas>
+    <canvas id="terrain-canvas" aria-label="Interactive Three.js architectural scale model wind simulation"></canvas>
     <div class="backdrop-scrim" aria-hidden="true"></div>
   </div>
 
-  <!-- Fixed Top Game HUD Bar (56px) -->
+  <!-- Minimal Swiss Header Bar -->
   <header class="site-header" id="top">
     <div class="header-inner">
       <button type="button" class="brand" id="brand-home-btn" aria-label="WindLab Stage">
         <span class="brand-emblem" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="wl-sky" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#2A193C" />
-                <stop offset="65%" stop-color="#7A3C58" />
-                <stop offset="100%" stop-color="#F5A65B" />
-              </linearGradient>
-            </defs>
-            <rect x="1" y="1" width="22" height="22" rx="5" fill="url(#wl-sky)" />
-            <circle cx="9" cy="14" r="3.6" fill="#FCD38D" />
-            <path d="M2,22 L2,16 L5,16 L5,13 L7,13 L7,18 L11,18 L11,9 L14,9 L14,6 L15.5,6 L15.5,9 L18,9 L18,14 L22,14 L22,22 Z" fill="#140E21" />
-            <rect x="14.2" y="4.5" width="1.2" height="1.6" fill="#FCD38D" />
-            <rect x="12.5" y="11" width="1.3" height="1.3" fill="#F5A65B" />
-            <rect x="15.2" y="11" width="1.3" height="1.3" fill="#FCD38D" />
-            <rect x="12.5" y="14" width="1.3" height="1.3" fill="#FCD38D" />
-            <path d="M3.5,7.5 L9.5,7.5 M7.8,6 L9.8,7.5 L7.8,9" fill="none" stroke="#FCD38D" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+          <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="22" height="22" rx="4" fill="#F7F6F3" stroke="#D5D1C8" stroke-width="1" />
+            <path d="M8,19 L8,11.5 L13.5,8 L19,11.5 L19,19 Z" fill="#FFFFFF" stroke="#18181B" stroke-width="1.3" stroke-linejoin="round" />
+            <path d="M3.5,10.5 L10,10.5 M8,8.5 L10.2,10.5 L8,12.5" fill="none" stroke="#1F4E79" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </span>
         <span class="brand-title">风载工坊</span>
@@ -126,8 +114,8 @@
         </button>
       </div>
 
-      <!-- Bottom Floating Quick Command Dock -->
-      <div class="stage-bottom-dock">
+      <!-- Minimal Floating Bottom Control Capsule -->
+      <div class="stage-bottom-dock" id="stage-bottom-dock">
         <div class="dock-row dock-row-controls">
           <div class="dock-group">
             <span class="dock-tag" data-i18n="dockRough">粗糙度</span>
@@ -151,17 +139,6 @@
             </div>
           </div>
 
-          <div class="dock-group">
-            <span class="dock-tag" data-i18n="dockMood">光影</span>
-            <div class="segmented mood-seg" id="stage-mood-group" role="group" aria-label="Scene lighting mood">
-              <button type="button" class="seg-btn" data-mood="sunrise" data-i18n="moodSunrise">日出</button>
-              <button type="button" class="seg-btn is-active" data-mood="sunset" data-i18n="moodSunset">日落</button>
-              <button type="button" class="seg-btn" data-mood="lantern" data-i18n="moodLantern">夜灯</button>
-              <button type="button" class="seg-btn" data-mood="cycle" data-i18n="moodCycle">循环</button>
-            </div>
-            <button type="button" class="dock-reset-btn" id="stage-reset-view-btn" data-i18n="btnResetView" title="Reset camera view">视角复位</button>
-          </div>
-
           <div class="dock-group" id="stage-snap-wrap">
             <span class="dock-tag" data-i18n="dockPos">位置</span>
             <div class="segmented" id="topo-snap-group" role="group" aria-label="Terrain position presets">
@@ -172,11 +149,23 @@
               <button type="button" class="seg-btn" data-pos="1" data-i18n="posC">C</button>
             </div>
           </div>
+
+          <div class="dock-group dock-group-light">
+            <span class="dock-tag" data-i18n="dockMood">日光</span>
+            <div class="segmented mood-seg" id="stage-mood-group" role="group" aria-label="Studio lighting preset">
+              <button type="button" class="seg-btn is-active" data-mood="sunset" data-i18n="moodSunset">日光</button>
+              <button type="button" class="seg-btn" data-mood="sunrise" data-i18n="moodSunrise">柔阴</button>
+              <button type="button" class="seg-btn" data-mood="lantern" data-i18n="moodLantern">午后</button>
+              <button type="button" class="seg-btn" data-mood="cycle" data-i18n="moodCycle">巡航</button>
+            </div>
+            <button type="button" class="dock-reset-btn" id="stage-reset-view-btn" data-i18n="btnResetView" title="Reset camera view">视角复位</button>
+            <button type="button" class="dock-reset-btn" id="stage-dock-toggle" aria-expanded="true" title="Toggle compact mode">▾</button>
+          </div>
         </div>
 
-        <div class="dock-row dock-row-shapes">
+        <div class="dock-row dock-row-shapes" id="stage-dock-extra">
           <div class="dock-shape-switcher">
-            <span class="dock-tag" data-i18n="dockShape">建筑变形</span>
+            <span class="dock-tag" data-i18n="dockShape">模型形态</span>
             <div class="stage-shape-pills" id="stage-shape-pills"></div>
             <label class="stage-shape-select-wrap">
               <span class="sr-only">Quick morph shape</span>
@@ -535,13 +524,13 @@
           </div>
         </div>
 
-        <!-- Output Panel 2: Report, 16:9 Twilight Pixel-Art Slide & Markdown Export -->
+        <!-- Output Panel 2: Report, 16:9 Architectural Slide & Markdown Export -->
         <div class="glass-panel output-block" id="summary-section">
           <div class="section-head">
             <div>
-              <span class="hud-kicker">EXPORT CONSOLE · WORD / PPT 16:9 / MARKDOWN</span>
+              <span class="hud-kicker">EXPORT · WORD / 16:9 SLIDE / MARKDOWN</span>
               <h2 data-i18n="summaryTitle">结构计算书与汇报演示摘要导出</h2>
-              <p class="section-desc" data-i18n="summaryDesc">嵌入未模糊的高清暮光像素实景图，支持 1920×1080 PNG 导出及白底规范表格一键粘贴至 Word / WPS。</p>
+              <p class="section-desc" data-i18n="summaryDesc">嵌入高清三维建筑模型视图，支持 1920×1080 PNG 汇报卡导出及白底规范计算表一键粘贴至 Word / WPS。</p>
             </div>
           </div>
 
@@ -569,8 +558,8 @@
               </div>
 
               <div class="segmented" id="slide-theme-switch" role="group" aria-label="Slide theme">
-                <button type="button" class="seg-btn is-active" data-slide-theme="dark" data-i18n="slideDark">暮光深色</button>
-                <button type="button" class="seg-btn" data-slide-theme="light" data-i18n="slideLight">浅色汇报</button>
+                <button type="button" class="seg-btn is-active" data-slide-theme="light" data-i18n="slideLight">浅色建筑版</button>
+                <button type="button" class="seg-btn" data-slide-theme="dark" data-i18n="slideDark">深灰展示版</button>
               </div>
             </div>
 
