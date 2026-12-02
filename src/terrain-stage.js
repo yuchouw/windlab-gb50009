@@ -1351,43 +1351,91 @@ function buildWindProfile3D(tm) {
 }
 
 // ============================================================
-// ANALYTICAL 3D POTENTIAL-FLOW + ABL + WAKE RK4 WIND SOLVER
+// RWIND 3 STYLE 3D TUBULAR CFD STREAMLINES & LEEWARD VORTEX SOLVER
 // ============================================================
 const STREAM_VERT = `
+  attribute vec3 aTubeOffset;
+  attribute float aBaseRadius;
+  attribute float aArcDist;
+  attribute float aArcTotal;
   attribute float aPhase;
   attribute float aSpeedRatio;
-  varying float vU;
-  varying float vPhase;
+  attribute float aIsEddy;
+
+  uniform float uTime;
+  uniform float uWindSpeed;
+
+  varying vec3 vNormal;
   varying float vSpeedRatio;
+  varying float vAlpha;
+  varying float vTaper;
+
   void main() {
-    vU = uv.x;
-    vPhase = aPhase;
+    float isEddy = aIsEddy;
+    float spacing = mix(3.35, 1.95, isEddy);
+    float velScale = mix(0.65 + 0.35 * clamp(aSpeedRatio, 0.35, 1.85), 0.36, isEddy);
+    float flowRate = (0.42 + 0.34 * uWindSpeed) * velScale;
+    float u = fract(aArcDist / spacing - uTime * flowRate + aPhase);
+
+    // RWIND 3 animated comet filament profile: crisp rounded head, smoothly tapered tail, open air gaps
+    float tailStart = mix(0.24, 0.34, isEddy);
+    float headPeak = mix(0.76, 0.78, isEddy);
+    float headEnd = mix(0.88, 0.88, isEddy);
+    float tailT = smoothstep(tailStart, headPeak, u);
+    float headT = 1.0 - smoothstep(headPeak, headEnd, u);
+    float taper = tailT * headT;
+
+    // Fade gently at streamline inlet & outlet ends
+    float endFade = smoothstep(0.0, 0.55, aArcDist) * smoothstep(aArcTotal, aArcTotal - 0.85, aArcDist);
+    float radius = aBaseRadius * (0.28 + 0.72 * taper) * smoothstep(0.0, 0.12, taper);
+    vec3 displaced = position + aTubeOffset * radius;
+
+    vNormal = normalize(mat3(modelMatrix) * aTubeOffset);
     vSpeedRatio = aSpeedRatio;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vTaper = taper;
+    vAlpha = endFade * smoothstep(0.02, 0.22, taper) * mix(0.94, 0.82, isEddy);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
   }
 `;
 
 const STREAM_FRAG = `
   precision highp float;
-  uniform float uTime;
-  uniform float uWindSpeed;
-  uniform vec3 uSlowColor;
-  uniform vec3 uMidColor;
-  uniform vec3 uFastColor;
-  varying float vU;
-  varying float vPhase;
+  uniform vec3 uSunDir;
+  varying vec3 vNormal;
   varying float vSpeedRatio;
+  varying float vAlpha;
+  varying float vTaper;
+
+  // Classic RWIND 3 5-stop CFD velocity rainbow: Blue -> Cyan -> Green -> Yellow -> Orange -> Red
+  vec3 rwindColor(float t) {
+    vec3 c0 = vec3(0.114, 0.306, 0.847); // Deep CFD Blue  (#1D4ED8)
+    vec3 c1 = vec3(0.024, 0.714, 0.831); // Cyan           (#06B6D4)
+    vec3 c2 = vec3(0.086, 0.639, 0.290); // RWIND Green    (#16A34A)
+    vec3 c3 = vec3(0.918, 0.702, 0.031); // Warm Yellow    (#EAB308)
+    vec3 c4 = vec3(0.918, 0.345, 0.047); // Vivid Orange   (#EA580C)
+    vec3 c5 = vec3(0.863, 0.149, 0.149); // Peak Red       (#DC2626)
+    float s = clamp(t, 0.0, 1.0) * 5.0;
+    if (s < 1.0) return mix(c0, c1, s);
+    if (s < 2.0) return mix(c1, c2, s - 1.0);
+    if (s < 3.0) return mix(c2, c3, s - 2.0);
+    if (s < 4.0) return mix(c3, c4, s - 3.0);
+    return mix(c4, c5, s - 4.0);
+  }
+
   void main() {
-    float edgeFade = smoothstep(0.0, 0.08, vU) * smoothstep(1.0, 0.90, vU);
-    float localVel = clamp(vSpeedRatio, 0.35, 1.85);
-    float pulseCoord = fract(vU * 2.6 - uTime * (0.24 + 0.18 * uWindSpeed) * (0.65 + 0.35 * localVel) + vPhase);
-    float dash = smoothstep(0.05, 0.38, pulseCoord) * smoothstep(0.95, 0.62, pulseCoord);
-    float alpha = edgeFade * (0.14 + 0.44 * dash);
-    float t1 = smoothstep(0.55, 1.02, vSpeedRatio);
-    float t2 = smoothstep(1.02, 1.48, vSpeedRatio);
-    vec3 col = mix(uSlowColor, uMidColor, t1);
-    col = mix(col, uFastColor, t2);
-    gl_FragColor = vec4(col, alpha);
+    if (vAlpha < 0.04 || vTaper < 0.03) discard;
+    float t = clamp((vSpeedRatio - 0.14) / 1.38, 0.0, 1.0);
+    vec3 baseCol = rwindColor(t);
+
+    // 3D cylindrical tube shading (diffuse + crisp subtle specular highlight)
+    vec3 N = normalize(vNormal);
+    vec3 L = normalize(uSunDir);
+    float diff = 0.68 + 0.38 * max(dot(N, L), 0.0);
+    vec3 H = normalize(L + vec3(0.15, 0.55, 0.82));
+    float spec = pow(max(dot(N, H), 0.0), 26.0) * 0.26;
+    vec3 col = baseCol * diff + vec3(spec);
+
+    gl_FragColor = vec4(col, vAlpha);
   }
 `;
 
@@ -1417,30 +1465,28 @@ function buildWindStreamlines(tm, heroBox, contextBoxes) {
     };
   }
 
-  // Exact 3D potential-flow + ABL + Rankine doublet + leeward wake velocity field u(x, y, z)
+  // Exact 3D potential-flow + ABL + Rankine doublet + shear-layer jet + wake velocity field
   function sampleVelocity(x, y, z) {
     const g = smoothGround(x, z);
     const zAgl = Math.max(0.08, y - g.h);
 
     // 1. Atmospheric Boundary Layer power-law profile U(z_agl) matching the 3D inlet profile
-    const uAbl = 0.34 + 0.86 * Math.pow(clamp(zAgl / 4.2, 0.02, 1.25), alpha);
+    const uAbl = 0.36 + 0.84 * Math.pow(clamp(zAgl / 4.2, 0.02, 1.25), alpha);
     let vx = uAbl;
     let vy = 0;
     let vz = 0;
 
-    // 2. Smooth potential-flow terrain following + topographic crest speedup (Jackson-Hunt / Cl. 8.2.2)
+    // 2. Smooth potential-flow terrain following + topographic crest speedup
     const terrDecay = Math.exp(-zAgl / 2.35);
     vy += uAbl * g.dhdx * terrDecay * 0.96;
     vz -= uAbl * g.dhdz * terrDecay * 0.34;
 
     if (tm.type === 'peak' || tm.type === 'slope') {
       const elevNorm = clamp(g.h / Math.max(1.2, tm.peakHeight), 0, 1.1);
-      const speedup = elevNorm * 0.48 * Math.exp(-zAgl / 2.6);
-      vx += uAbl * speedup;
+      vx += uAbl * elevNorm * 0.48 * Math.exp(-zAgl / 2.6);
     } else if (tm.type === 'gorge') {
-      // Venturi funneling through gorge throat
       const inThroat = Math.exp(-(z * z) / 5.5);
-      vx += uAbl * 0.42 * inThroat * Math.exp(-zAgl / 3.0);
+      vx += uAbl * 0.44 * inThroat * Math.exp(-zAgl / 3.0);
       vz += -Math.sign(z) * uAbl * 0.16 * smoothstep(1.2, 3.6, Math.abs(z)) * Math.exp(-(x * x) / 28);
     } else if (tm.type === 'basin') {
       const inBowl = Math.exp(-((x * x) / 14 + (z * z) / 12));
@@ -1449,160 +1495,237 @@ function buildWindStreamlines(tm, heroBox, contextBoxes) {
 
     // 3. 3D Potential-Flow Rankine/Ellipsoidal Doublet around Hero Building (+ ground mirror image)
     const obsYCenter = openCanopy ? (hy + hh * 0.84) : (hy + hh * 0.48);
-    const ax = hw * 0.68 + 0.32;
-    const ay = openCanopy ? Math.max(0.30, hh * 0.26) : (hh * 0.62 + 0.26);
-    const az = hd * 0.68 + 0.32;
-    const strength = openCanopy ? 0.42 : 0.88;
+    const ax = hw * 0.68 + 0.30;
+    const ay = openCanopy ? Math.max(0.30, hh * 0.26) : (hh * 0.62 + 0.24);
+    const az = hd * 0.68 + 0.30;
+    const strength = openCanopy ? 0.44 : 0.90;
 
-    // Primary doublet
     const rx = (x - hx) / ax;
     const ry = (y - obsYCenter) / ay;
     const rz = (z - hz) / az;
-    const r2 = Math.max(0.42, rx * rx + ry * ry + rz * rz);
-    const r5 = r2 * r2 * Math.sqrt(r2);
+    const r2 = Math.max(0.55, rx * rx + ry * ry + rz * rz);
     const r3 = r2 * Math.sqrt(r2);
+    const r5 = r2 * r3;
     const coef = uAbl * strength;
-    vx += coef * ((3 * rx * rx) / r5 - 1 / r3);
-    vy += coef * ((3 * rx * ry) / r5) * (ay / ax);
-    vz += coef * ((3 * rx * rz) / r5) * (az / ax);
+    // Exact 3D potential-flow doublet: phi = U*x*(1 + a^3 / (2*r^3)) -> grad(phi) decelerates windward stagnation,
+    // parts flow outward/upward around corners & roof, and accelerates Bernoulli shear layer over roof/flanks!
+    vx -= coef * ((3 * rx * rx) / r5 - 1 / r3);
+    vy -= coef * ((3 * rx * ry) / r5) * (ay / ax);
+    vz -= coef * ((3 * rx * rz) / r5) * (az / ax);
 
-    // Mirror image doublet below ground plane (enforces no-penetration kinematic boundary at y = hy)
     if (!openCanopy) {
       const imgY = 2 * hy - obsYCenter;
       const ryi = (y - imgY) / ay;
-      const r2i = Math.max(0.55, rx * rx + ryi * ryi + rz * rz);
-      const r5i = r2i * r2i * Math.sqrt(r2i);
+      const r2i = Math.max(0.65, rx * rx + ryi * ryi + rz * rz);
       const r3i = r2i * Math.sqrt(r2i);
+      const r5i = r2i * r3i;
       const coefI = uAbl * strength * 0.72;
-      vx += coefI * ((3 * rx * rx) / r5i - 1 / r3i);
-      vy += coefI * ((3 * rx * ryi) / r5i) * (ay / ax);
-      vz += coefI * ((3 * rx * rz) / r5i) * (az / ax);
+      vx -= coefI * ((3 * rx * rx) / r5i - 1 / r3i);
+      vy -= coefI * ((3 * rx * ryi) / r5i) * (ay / ax);
+      vz -= coefI * ((3 * rx * rz) / r5i) * (az / ax);
     }
 
-    // Extra smooth separation acceleration over windward roof eave & side corners
-    const cornerDist2 = Math.pow((x - (hx - hw * 0.35)) / (hw * 0.65), 2)
-      + Math.pow((y - (hy + hh * 0.98)) / (hh * 0.42 + 0.25), 2)
-      + Math.pow((z - hz) / (hd * 0.85), 2);
-    if (cornerDist2 < 2.8) {
-      const jet = Math.exp(-cornerDist2 * 1.15);
-      vx += uAbl * 0.34 * jet;
-      vy += uAbl * 0.14 * jet * smoothstep(-hw * 0.6, hw * 0.2, -(x - hx));
+    // Peak acceleration jet along roof leading eave & windward vertical side corners (RWIND yellow -> orange -> red)
+    const roofJetD2 = Math.pow((x - (hx - hw * 0.22)) / (hw * 0.72), 2)
+      + Math.pow((y - (hy + hh * 1.04)) / (hh * 0.36 + 0.24), 2)
+      + Math.pow((z - hz) / (hd * 0.92), 2);
+    if (roofJetD2 < 3.0) {
+      const jet = Math.exp(-roofJetD2 * 1.05);
+      vx += uAbl * 0.56 * jet;
+      vy += uAbl * 0.14 * jet * smoothstep(-hw * 0.5, hw * 0.2, -(x - hx));
     }
 
-    // 4. Leeward Wake Velocity Deficit & Gentle Cavity Reattachment / Trailing Vortex Swirl
-    const dxWake = x - (hx + hw * 0.45);
-    const wakeLen = Math.max(2.4, hh * 2.2 + hw * 0.9);
-    if (dxWake > 0 && dxWake < wakeLen * 1.4) {
+    // Side-corner separation speedup (Table 8.3.3 S_a flank jet)
+    const sideDist = Math.abs(Math.abs(z - hz) - (hd * 0.56 + 0.22));
+    const flankD2 = Math.pow((x - hx) / (hw * 0.85), 2) + Math.pow(sideDist / 0.42, 2);
+    if (flankD2 < 2.6 && y > hy + 0.1 && y < hy + hh * 1.15) {
+      vx += uAbl * 0.46 * Math.exp(-flankD2 * 1.2);
+    }
+
+    // 4. Leeward Wake Velocity Deficit & Reattachment
+    const dxWake = x - (hx + hw * 0.46);
+    const wakeLen = Math.max(2.6, hh * 2.1 + hw * 0.9);
+    if (dxWake > 0 && dxWake < wakeLen * 1.45) {
       const uW = dxWake / wakeLen;
-      const inY = 1.0 - smoothstep(hh * 0.85, hh * 1.38, y - hy);
-      const inZ = Math.exp(-Math.pow((z - hz) / (hd * 0.68 + 0.35 * uW), 2));
+      const inY = 1.0 - smoothstep(hh * 0.88, hh * 1.42, y - hy);
+      const inZ = Math.exp(-Math.pow((z - hz) / (hd * 0.72 + 0.38 * uW), 2));
       const wakeEnv = Math.sin(clamp(uW, 0, 1) * Math.PI) * inY * inZ;
-      vx *= (1.0 - 0.42 * wakeEnv);
-      // Downward reattachment flow behind roof crest + subtle counter-rotating horseshoe vortex roll
+      vx *= (1.0 - 0.52 * wakeEnv);
       vy -= uAbl * 0.22 * wakeEnv * (0.4 + 0.6 * clamp(uW, 0, 1));
       const sideSign = z >= hz ? 1 : -1;
       vz -= sideSign * uAbl * 0.14 * wakeEnv * (1.0 - 0.5 * clamp(uW, 0, 1));
     }
 
-    // 5. Urban Context Ghost Building Deflections (Roughness C / D canyons)
+    // 5. Urban Context Ghost Building Deflections
     for (let k = 0; k < cBoxes.length; k++) {
       const cb = cBoxes[k];
-      const cx = (x - cb.x) / (cb.w * 0.65 + 0.25);
-      const cy = (y - (cb.y + cb.h * 0.5)) / (cb.h * 0.6 + 0.25);
-      const cz = (z - cb.z) / (cb.d * 0.65 + 0.25);
+      const cx = (x - cb.x) / (cb.w * 0.68 + 0.25);
+      const cy = (y - (cb.y + cb.h * 0.5)) / (cb.h * 0.62 + 0.25);
+      const cz = (z - cb.z) / (cb.d * 0.68 + 0.25);
       const cr2 = cx * cx + cy * cy + cz * cz;
-      if (cr2 < 4.5) {
+      if (cr2 < 4.2) {
         const cr2c = Math.max(0.65, cr2);
         const cr3 = cr2c * Math.sqrt(cr2c);
         const cr5 = cr2c * cr3;
-        const cs = uAbl * 0.28;
-        vx += cs * ((3 * cx * cx) / cr5 - 1 / cr3);
-        vy += cs * ((3 * cx * cy) / cr5);
-        vz += cs * ((3 * cx * cz) / cr5);
+        const cs = uAbl * 0.30;
+        vx -= cs * ((3 * cx * cx) / cr5 - 1 / cr3);
+        vy -= cs * ((3 * cx * cy) / cr5);
+        vz -= cs * ((3 * cx * cz) / cr5);
       }
     }
 
-    // Guarantee forward advection without stagnation traps
-    vx = Math.max(0.24, vx);
-    return { vx, vy, vz, speedRatio: Math.hypot(vx, vy, vz) / Math.max(0.35, uAbl) };
+    // Compute physical velocity ratio vs freestream reference (for RWIND 3 color scale)
+    const rawSpeed = Math.hypot(Math.max(0.10, vx), vy, vz);
+    const speedRatio = rawSpeed / Math.max(0.55, uAbl * 1.15);
+    vx = Math.max(0.22, vx);
+    return { vx, vy, vz, speedRatio };
   }
 
-  // Push streamline point cleanly outside solid building volume & above terrain surface
   function enforceBoundaries(pt) {
     const g = smoothGround(pt.x, pt.z);
     const minGround = g.h + 0.16;
     if (pt.y < minGround) pt.y = minGround;
 
     if (!openCanopy) {
-      const padX = hw * 0.54 + 0.14;
-      const padZ = hd * 0.54 + 0.14;
-      const topLim = hy + hh + 0.14;
+      const padX = hw * 0.56 + 0.16;
+      const padZ = hd * 0.56 + 0.16;
+      const topLim = hy + hh + 0.16;
       if (Math.abs(pt.x - hx) < padX && Math.abs(pt.z - hz) < padZ && pt.y < topLim) {
         const dTop = topLim - pt.y;
         const dSide = padZ - Math.abs(pt.z - hz);
-        if (dTop <= dSide * 1.15) {
-          pt.y = topLim;
-        } else {
-          pt.z = hz + (pt.z >= hz ? padZ : -padZ);
-        }
+        if (dTop <= dSide * 1.15) pt.y = topLim;
+        else pt.z = hz + (pt.z >= hz ? padZ : -padZ);
       }
     } else {
-      // Open canopy: prevent clipping through the roof slab while allowing flow underneath
       const roofBot = hy + hh * 0.72;
-      const roofTop = hy + hh + 0.14;
-      if (Math.abs(pt.x - hx) < hw * 0.54 && Math.abs(pt.z - hz) < hd * 0.54 && pt.y > roofBot && pt.y < roofTop) {
+      const roofTop = hy + hh + 0.16;
+      if (Math.abs(pt.x - hx) < hw * 0.56 && Math.abs(pt.z - hz) < hd * 0.56 && pt.y > roofBot && pt.y < roofTop) {
         pt.y = (pt.y - roofBot) < (roofTop - pt.y) ? roofBot : roofTop;
       }
     }
     pt.z = clamp(pt.z, -HALF_Z + 0.18, HALF_Z - 0.18);
   }
 
-  // Construct focused multi-layer seed points at upwind inlet (concentrated near hero building corridor)
-  const seeds = [];
-  const baseAltLayers = [0.42, 1.05, 1.85, 2.75];
-  const heroCorridorZs = [-hd * 0.85, -hd * 0.42, -0.06, 0.06, hd * 0.42, hd * 0.85];
-  const outerZs = [-HALF_Z * 0.74, -HALF_Z * 0.46, HALF_Z * 0.46, HALF_Z * 0.74];
+  // Helper to emit a 5-sided smooth cylindrical 3D tube along any polyline (pts, spds)
+  const RADIAL = 5;
+  const positions = [];
+  const tubeOffsets = [];
+  const baseRadii = [];
+  const arcDists = [];
+  const arcTotals = [];
+  const phases = [];
+  const speedRatios = [];
+  const isEddies = [];
+  const indices = [];
+  let vertCursor = 0;
 
-  // Dense core sheet directly engaging the hero building (shows corner splitting + roof separation)
-  for (let li = 0; li < baseAltLayers.length; li++) {
-    const zList = (li === 0 || li === 1) ? heroCorridorZs : [-hd * 0.65, 0, hd * 0.65];
-    for (let zi = 0; zi < zList.length; zi++) {
+  const upRef = new THREE.Vector3(0, 1, 0);
+  const altRef = new THREE.Vector3(0, 0, 1);
+  const tang = new THREE.Vector3();
+  const norm = new THREE.Vector3();
+  const binorm = new THREE.Vector3();
+
+  function emitTube(pts, spds, radius, phase, isEddyFlag) {
+    const count = pts.length;
+    if (count < 4) return;
+    // Precompute cumulative arc length
+    const dists = new Float32Array(count);
+    for (let k = 1; k < count; k++) {
+      dists[k] = dists[k - 1] + pts[k].distanceTo(pts[k - 1]);
+    }
+    const totalArc = Math.max(0.2, dists[count - 1]);
+
+    // Parallel-transport frame along the tube so cross-sections never twist or pinch
+    let prevN = null;
+    for (let k = 0; k < count; k++) {
+      const pPrev = pts[Math.max(0, k - 1)];
+      const pNext = pts[Math.min(count - 1, k + 1)];
+      tang.subVectors(pNext, pPrev);
+      if (tang.lengthSq() < 1e-8) tang.set(1, 0, 0);
+      else tang.normalize();
+
+      if (!prevN) {
+        const ref = Math.abs(tang.y) > 0.92 ? altRef : upRef;
+        norm.crossVectors(tang, ref).normalize();
+      } else {
+        // Gram-Schmidt orthogonalize previous normal against new tangent
+        norm.copy(prevN).addScaledVector(tang, -prevN.dot(tang));
+        if (norm.lengthSq() < 1e-6) {
+          const ref = Math.abs(tang.y) > 0.92 ? altRef : upRef;
+          norm.crossVectors(tang, ref);
+        }
+        norm.normalize();
+      }
+      prevN = norm.clone();
+      binorm.crossVectors(tang, norm).normalize();
+
+      const p = pts[k];
+      const sr = spds[k];
+      for (let r = 0; r < RADIAL; r++) {
+        const ang = (r / RADIAL) * Math.PI * 2;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        const ox = norm.x * ca + binorm.x * sa;
+        const oy = norm.y * ca + binorm.y * sa;
+        const oz = norm.z * ca + binorm.z * sa;
+        positions.push(p.x, p.y, p.z);
+        tubeOffsets.push(ox, oy, oz);
+        baseRadii.push(radius);
+        arcDists.push(dists[k]);
+        arcTotals.push(totalArc);
+        phases.push(phase);
+        speedRatios.push(sr);
+        isEddies.push(isEddyFlag);
+      }
+
+      if (k < count - 1) {
+        const ring0 = vertCursor + k * RADIAL;
+        const ring1 = ring0 + RADIAL;
+        for (let r = 0; r < RADIAL; r++) {
+          const rNext = (r + 1) % RADIAL;
+          const a = ring0 + r;
+          const b = ring0 + rNext;
+          const c = ring1 + r;
+          const d = ring1 + rNext;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+    vertCursor += count * RADIAL;
+  }
+
+  // GROUP A: Focused 3D RWIND Wind-Tunnel Streamline Rake (42 primary trajectories)
+  const seeds = [];
+  const coreAlts = [
+    Math.max(0.28, hh * 0.22),
+    Math.max(0.68, hh * 0.54),
+    Math.max(1.15, hh * 0.88),
+    Math.max(1.75, hh * 1.24)
+  ];
+  const coreZs = [-hd * 1.15, -hd * 0.72, -hd * 0.34, -0.05, 0.05, hd * 0.34, hd * 0.72, hd * 1.15];
+  for (let li = 0; li < coreAlts.length; li++) {
+    const zSubset = li < 2 ? coreZs : [-hd * 0.95, -hd * 0.48, 0, hd * 0.48, hd * 0.95];
+    for (let zi = 0; zi < zSubset.length; zi++) {
       seeds.push({
-        z: zList[zi] + (hash1(li * 31 + zi * 13) - 0.5) * 0.08,
-        alt: baseAltLayers[li],
-        halfW: li <= 1 ? 0.025 : 0.020,
+        z: zSubset[zi] + (hash1(li * 31 + zi * 13) - 0.5) * 0.08,
+        alt: coreAlts[li],
+        radius: li <= 2 ? 0.028 : 0.022,
         phase: hash1(li * 57.3 + zi * 19.7)
       });
     }
   }
-  // Ambient outer terrain sheets
-  for (let zi = 0; zi < outerZs.length; zi++) {
-    for (const alt of [0.65, 1.95]) {
-      seeds.push({
-        z: outerZs[zi],
-        alt,
-        halfW: 0.018,
-        phase: hash1(zi * 43.1 + alt * 29.3)
-      });
+  // Outer terrain flow lanes
+  for (const oz of [-HALF_Z * 0.72, -HALF_Z * 0.45, HALF_Z * 0.45, HALF_Z * 0.72]) {
+    for (const alt of [0.65, 1.85]) {
+      seeds.push({ z: oz, alt, radius: 0.020, phase: hash1(oz * 23.1 + alt * 41.7) });
     }
   }
 
-  const maxSteps = 78;
-  const ds = 0.24;
-  const positions = [];
-  const uvs = [];
-  const phases = [];
-  const speedRatios = [];
-  const indices = [];
-  let vertCursor = 0;
-
-  const upVec = new THREE.Vector3(0, 1, 0);
-  const tang = new THREE.Vector3();
-  const sideVec = new THREE.Vector3();
-
+  const maxSteps = 74;
+  const ds = 0.25;
   for (let si = 0; si < seeds.length; si++) {
     const sd = seeds[si];
-    const xStart = -HALF_X + 0.12;
+    const xStart = -HALF_X + 0.14;
     const g0 = smoothGround(xStart, sd.z);
     const pt = { x: xStart, y: g0.h + sd.alt, z: sd.z };
     const pts = [];
@@ -1615,7 +1738,6 @@ function buildWindStreamlines(tm, heroBox, contextBoxes) {
       spds.push(k1.speedRatio);
       if (pt.x >= HALF_X - 0.15) break;
 
-      // 4th-order Runge-Kutta (RK4) integration step
       const n1 = Math.hypot(k1.vx, k1.vy, k1.vz) || 1;
       const dx1 = (k1.vx / n1) * ds, dy1 = (k1.vy / n1) * ds, dz1 = (k1.vz / n1) * ds;
 
@@ -1637,7 +1759,6 @@ function buildWindStreamlines(tm, heroBox, contextBoxes) {
     }
 
     if (pts.length < 4) continue;
-    // 2-pass gentle Chaikin/Gaussian smoothing along integrated trajectory to remove any hard boundary snaps
     for (let pass = 0; pass < 2; pass++) {
       const snap = pts.map(p => p.clone());
       for (let k = 1; k < pts.length - 1; k++) {
@@ -1646,55 +1767,64 @@ function buildWindStreamlines(tm, heroBox, contextBoxes) {
         pts[k].z = snap[k - 1].z * 0.22 + snap[k].z * 0.56 + snap[k + 1].z * 0.22;
       }
     }
-    const count = pts.length;
-    for (let k = 0; k < count; k++) {
-      const pPrev = pts[Math.max(0, k - 1)];
-      const pNext = pts[Math.min(count - 1, k + 1)];
-      tang.subVectors(pNext, pPrev).normalize();
-      sideVec.crossVectors(tang, upVec);
-      if (sideVec.lengthSq() < 0.001) sideVec.set(0, 0, 1);
-      else sideVec.normalize();
-      // Tilt ribbon 45° between vertical & horizontal so it reads crisply from both 3/4 and plan angles
-      sideVec.addScaledVector(upVec, 0.85).normalize().multiplyScalar(sd.halfW);
+    emitTube(pts, spds, sd.radius, sd.phase, 0.0);
+  }
 
-      const p = pts[k];
-      const u = k / (count - 1);
-      positions.push(p.x - sideVec.x, p.y - sideVec.y, p.z - sideVec.z);
-      positions.push(p.x + sideVec.x, p.y + sideVec.y, p.z + sideVec.z);
-      uvs.push(u, 0, u, 1);
-      phases.push(sd.phase, sd.phase);
-      speedRatios.push(spds[k], spds[k]);
-
-      if (k < count - 1) {
-        const a = vertCursor + k * 2;
-        const b = a + 1;
-        const c = a + 2;
-        const d = a + 3;
-        indices.push(a, c, b, b, c, d);
+  // GROUP B: RWIND 3 Leeward Recirculation Cavity Vortex Loops (Blue -> Cyan swirling eddies behind building)
+  if (!openCanopy && hx + hw * 0.5 < HALF_X - 1.2) {
+    const eddyCount = 10;
+    const wakeCenterX = hx + hw * 0.55 + Math.min(1.65, hh * 0.72 + hw * 0.35);
+    const wakeRx = Math.min(1.55, hh * 0.62 + hw * 0.28);
+    const wakeRy = Math.max(0.32, hh * 0.42);
+    for (let ei = 0; ei < eddyCount; ei++) {
+      const side = (ei % 2 === 0 ? 1 : -1);
+      const tier = Math.floor(ei / 2) / Math.max(1, Math.floor(eddyCount / 2) - 1);
+      const zCenter = hz + side * mix(hd * 0.14, hd * 0.52, tier);
+      const loopRx = wakeRx * mix(0.55, 1.05, hash1(ei * 17.3 + 4.1));
+      const loopRy = wakeRy * mix(0.52, 0.96, hash1(ei * 29.1 + 2.7));
+      const yCenter = hy + Math.max(0.45, hh * mix(0.46, 0.68, tier));
+      const pts = [];
+      const spds = [];
+      const loopSegs = 34;
+      const startAng = hash1(ei * 41.7) * Math.PI * 2;
+      for (let k = 0; k <= loopSegs; k++) {
+        const u = k / loopSegs;
+        const theta = startAng + u * Math.PI * 1.65;
+        // Helical recirculation arc: rises near leeward wall, rolls forward along upper shear layer, drifts gently downstream
+        const ex = clamp(wakeCenterX - Math.cos(theta) * loopRx + u * 0.55, hx + hw * 0.56, HALF_X - 0.25);
+        const ez = clamp(zCenter + Math.sin(theta) * (hd * 0.22) * side, -HALF_Z + 0.25, HALF_Z - 0.25);
+        const gLocal = smoothGround(ex, ez).h;
+        const ey = Math.max(gLocal + 0.18, yCenter + Math.sin(theta) * loopRy);
+        pts.push(new THREE.Vector3(ex, ey, ez));
+        // Slow deep-blue near cavity core, cyan along upper shear-layer crest
+        const shearBoost = Math.max(0, Math.sin(theta)) * 0.28;
+        spds.push(0.18 + shearBoost);
       }
+      emitTube(pts, spds, 0.019, hash1(ei * 63.1), 1.0);
     }
-    vertCursor += count * 2;
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('aTubeOffset', new THREE.Float32BufferAttribute(tubeOffsets, 3));
+  geo.setAttribute('aBaseRadius', new THREE.Float32BufferAttribute(baseRadii, 1));
+  geo.setAttribute('aArcDist', new THREE.Float32BufferAttribute(arcDists, 1));
+  geo.setAttribute('aArcTotal', new THREE.Float32BufferAttribute(arcTotals, 1));
   geo.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
   geo.setAttribute('aSpeedRatio', new THREE.Float32BufferAttribute(speedRatios, 1));
+  geo.setAttribute('aIsEddy', new THREE.Float32BufferAttribute(isEddies, 1));
   geo.setIndex(indices);
 
   const mat = new THREE.ShaderMaterial({
     vertexShader: STREAM_VERT,
     fragmentShader: STREAM_FRAG,
     transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
+    depthWrite: true,
+    side: THREE.FrontSide,
     uniforms: {
       uTime: { value: 0 },
       uWindSpeed: { value: 1.0 },
-      uSlowColor: { value: new THREE.Color('#476D94') },
-      uMidColor: { value: new THREE.Color('#1F6880') },
-      uFastColor: { value: new THREE.Color('#C85525') }
+      uSunDir: { value: new THREE.Vector3(0.5, 0.78, 0.45).normalize() }
     }
   });
 
@@ -1825,6 +1955,65 @@ function drawHudOverlay(ctx, cssW, cssH, s, tm, heroBox, profileSys, camera, isS
         color: '#1F4E79'
       });
     }
+  }
+
+  // Minimal RWIND-style Velocity Color Scale Legend on right margin (calibrated to real v_z)
+  if (cssW >= 680 && cssH >= 380) {
+    const roughness = tm.cls || 'B';
+    const w0 = Number((s && s.w0) || 0.45);
+    const muZEff = ENGINE.calcMuZ(zEval, roughness) * topoRes.eta;
+    const alt = Number((s && s.altitude) || 0) + zEval;
+    const vRef = ENGINE.calcWindSpeed(muZEff * w0, alt).speed;
+    const boxW = 66;
+    const boxH = 148;
+    const bx = cssW - boxW - (isSnapshot ? 20 : 18);
+    const by = Math.round(cssH * 0.5 - boxH * 0.5);
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
+    ctx.strokeStyle = 'rgba(24, 24, 27, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boxW, boxH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5F5C55';
+    ctx.font = '700 9.5px "Plus Jakarta Sans", "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('v (m/s)', bx + boxW * 0.5, by + 14);
+
+    const barX = bx + 10;
+    const barY = by + 23;
+    const barW = 10;
+    const barH = boxH - 34;
+    const grad = ctx.createLinearGradient(0, barY, 0, barY + barH);
+    grad.addColorStop(0.00, '#DC2626');
+    grad.addColorStop(0.18, '#EA580C');
+    grad.addColorStop(0.38, '#EAB308');
+    grad.addColorStop(0.60, '#16A34A');
+    grad.addColorStop(0.80, '#06B6D4');
+    grad.addColorStop(1.00, '#1D4ED8');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 3);
+    ctx.fill();
+
+    const ticks = [
+      { f: 0.00, val: vRef * 1.45 },
+      { f: 0.34, val: vRef * 1.05 },
+      { f: 0.68, val: vRef * 0.60 },
+      { f: 1.00, val: vRef * 0.15 }
+    ];
+    ctx.fillStyle = '#18181B';
+    ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    for (const tk of ticks) {
+      const ty = barY + tk.f * barH;
+      ctx.fillText(tk.val.toFixed(1), barX + barW + 6, ty);
+    }
+    ctx.restore();
   }
 }
 
@@ -2056,6 +2245,9 @@ function createStage(canvas, opts) {
       u.uDeepColor.value.copy(light.waterDeep);
       u.uSkyTint.value.copy(light.waterSkyTint);
       u.uReflStrength.value = light.reflStrength;
+    }
+    if (streamSys) {
+      streamSys.mat.uniforms.uSunDir.value.set(light.sunPos[0], light.sunPos[1], light.sunPos[2]).normalize();
     }
   }
 
