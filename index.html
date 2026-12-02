@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>风载工坊 WINDLAB · GB 50009-2012 暮光像素风荷载工坊</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23251738'/%3E%3Cstop offset='0.62' stop-color='%236B3654'/%3E%3Cstop offset='1' stop-color='%23F5A65B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='url(%23g)'/%3E%3Ccircle cx='12' cy='18' r='5' fill='%23FCD38D'/%3E%3Cpath d='M3,29 L3,21 L7,21 L7,17 L10,17 L10,24 L15,24 L15,12 L19,12 L19,8 L21,8 L21,12 L24,12 L24,19 L29,19 L29,29 Z' fill='%23140E21'/%3E%3Crect x='19.5' y='6' width='1.6' height='2.2' fill='%23FCD38D'/%3E%3Crect x='17' y='15' width='1.8' height='1.8' fill='%23F5A65B'/%3E%3Crect x='20.5' y='15' width='1.8' height='1.8' fill='%23FCD38D'/%3E%3Crect x='17' y='19' width='1.8' height='1.8' fill='%23FCD38D'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="src/code-data.js"></script>
+  <script defer src="src/wind-engine.js"></script>
+  <script defer src="src/shape-catalog.js"></script>
+  <script defer src="src/terrain-stage.js"></script>
+  <script defer src="src/report-export.js"></script>
+  <script defer src="src/app.js"></script>
+</head>
+<body data-tab="stage">
+  <!-- Full-Screen Fixed Living HD-2D Pixel-Art Stage Backdrop -->
+  <div id="stage-backdrop" class="stage-backdrop">
+    <canvas id="terrain-canvas" aria-label="Interactive full-screen HD-2D twilight pixel-art wind simulation"></canvas>
+    <div class="backdrop-scrim" aria-hidden="true"></div>
+  </div>
+
+  <!-- Fixed Top Game HUD Bar (56px) -->
+  <header class="site-header" id="top">
+    <div class="header-inner">
+      <button type="button" class="brand" id="brand-home-btn" aria-label="WindLab Stage">
+        <span class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="wl-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2A193C" />
+                <stop offset="65%" stop-color="#7A3C58" />
+                <stop offset="100%" stop-color="#F5A65B" />
+              </linearGradient>
+            </defs>
+            <rect x="1" y="1" width="22" height="22" rx="5" fill="url(#wl-sky)" />
+            <circle cx="9" cy="14" r="3.6" fill="#FCD38D" />
+            <path d="M2,22 L2,16 L5,16 L5,13 L7,13 L7,18 L11,18 L11,9 L14,9 L14,6 L15.5,6 L15.5,9 L18,9 L18,14 L22,14 L22,22 Z" fill="#140E21" />
+            <rect x="14.2" y="4.5" width="1.2" height="1.6" fill="#FCD38D" />
+            <rect x="12.5" y="11" width="1.3" height="1.3" fill="#F5A65B" />
+            <rect x="15.2" y="11" width="1.3" height="1.3" fill="#FCD38D" />
+            <rect x="12.5" y="14" width="1.3" height="1.3" fill="#FCD38D" />
+            <path d="M3.5,7.5 L9.5,7.5 M7.8,6 L9.8,7.5 L7.8,9" fill="none" stroke="#FCD38D" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <span class="brand-title">风载工坊</span>
+        <span class="brand-code">WINDLAB</span>
+      </button>
+
+      <!-- 3-Tab Game Cockpit Switcher -->
+      <nav class="game-tab-bar" id="main-tab-bar" role="tablist" aria-label="Workspace tabs">
+        <button type="button" class="game-tab is-active" role="tab" aria-selected="true" data-tab="stage">
+          <span class="tab-num">01</span>
+          <span data-i18n="tabStage">实景风场</span>
+        </button>
+        <button type="button" class="game-tab" role="tab" aria-selected="false" data-tab="params">
+          <span class="tab-num">02</span>
+          <span data-i18n="tabParams">参数与体型</span>
+          <span class="tab-count-pill" id="nav-loadout-count">6</span>
+        </button>
+        <button type="button" class="game-tab" role="tab" aria-selected="false" data-tab="output">
+          <span class="tab-num">03</span>
+          <span data-i18n="tabOutput">计算与输出</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <label class="header-preset-wrap">
+          <span class="sr-only" data-i18n="lblMissionPreset">工程场景预设</span>
+          <select id="header-preset-select" class="header-preset-select" aria-label="Engineering mission preset">
+            <option value="mountain_canopy" selected>预设: 山地+雨篷</option>
+            <option value="industrial">预设: 典型厂房</option>
+            <option value="highrise">预设: 高层建筑</option>
+            <option value="cladding_zones">预设: 围护角区</option>
+          </select>
+        </label>
+
+        <div class="segmented" role="group" aria-label="Language switch">
+          <button type="button" class="seg-btn is-active" data-lang="zh">中文</button>
+          <button type="button" class="seg-btn" data-lang="en">EN</button>
+        </div>
+
+        <button type="button" class="btn-primary" id="header-export-btn" data-i18n="headerCta">导出摘要</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="cockpit-main">
+    <!-- ============================================================
+         TAB 1: FULL-SCREEN UNBLURRED LIVE STAGE & FLOATING HUD EDGES
+         ============================================================ -->
+    <section id="tab-stage" class="tab-panel tab-panel-stage" data-tab-panel="stage" aria-label="Live Wind Stage">
+      <!-- Top Floating Telemetry Strip -->
+      <div class="stage-top-hud">
+        <div class="telemetry-strip" id="stage-hud">
+          <div class="hud-metric">
+            <span data-i18n="hudW0">基本风压 w₀</span>
+            <strong id="hud-w0">0.45 kN/m²</strong>
+          </div>
+          <div class="hud-metric">
+            <span data-i18n="hudMuz">高度系数 μ_z</span>
+            <strong id="hud-muz">1.52</strong>
+          </div>
+          <div class="hud-metric is-gold">
+            <span data-i18n="hudEta">地形修正 η</span>
+            <strong id="hud-eta">2.28</strong>
+          </div>
+          <div class="hud-metric is-accent">
+            <span data-i18n="hudEff">有效 η·μ_z</span>
+            <strong id="hud-eff">3.46</strong>
+          </div>
+          <div class="hud-metric">
+            <span data-i18n="hudVz">等效风速 v_z</span>
+            <strong id="hud-vz">50.0 m/s</strong>
+          </div>
+        </div>
+
+        <button type="button" class="stage-active-shape-pill" id="stage-shape-status-btn" title="进入参数与体型配置">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span class="shape-pill-ref" id="stage-shape-ref">表8.3.1-02</span>
+          <strong id="stage-shape-name">封闭双坡</strong>
+          <span class="shape-pill-cta" data-i18n="stageEditHint">调参 →</span>
+        </button>
+      </div>
+
+      <!-- Bottom Floating Quick Command Dock -->
+      <div class="stage-bottom-dock">
+        <div class="dock-row dock-row-controls">
+          <div class="dock-group">
+            <span class="dock-tag" data-i18n="dockRough">粗糙度</span>
+            <div class="segmented" id="stage-roughness-group" role="group" aria-label="Quick roughness switch">
+              <button type="button" class="seg-btn" data-roughness="A">A</button>
+              <button type="button" class="seg-btn is-active" data-roughness="B">B</button>
+              <button type="button" class="seg-btn" data-roughness="C">C</button>
+              <button type="button" class="seg-btn" data-roughness="D">D</button>
+            </div>
+          </div>
+
+          <div class="dock-group">
+            <span class="dock-tag" data-i18n="dockTopo">地形</span>
+            <div class="segmented" id="stage-topo-group" role="group" aria-label="Quick topography switch">
+              <button type="button" class="seg-btn" data-topo="flat" data-i18n="topoFlat">平坦</button>
+              <button type="button" class="seg-btn is-active" data-topo="peak" data-i18n="topoPeakShort">山峰</button>
+              <button type="button" class="seg-btn" data-topo="slope" data-i18n="topoSlopeShort">山坡</button>
+              <button type="button" class="seg-btn" data-topo="basin" data-i18n="topoBasin">盆地</button>
+              <button type="button" class="seg-btn" data-topo="gorge" data-i18n="topoGorge">谷口</button>
+              <button type="button" class="seg-btn" data-topo="offshore" data-i18n="topoOffshoreShort">海岛</button>
+            </div>
+          </div>
+
+          <div class="dock-group">
+            <span class="dock-tag" data-i18n="dockMood">光影</span>
+            <div class="segmented mood-seg" id="stage-mood-group" role="group" aria-label="Scene lighting mood">
+              <button type="button" class="seg-btn" data-mood="sunrise" data-i18n="moodSunrise">日出</button>
+              <button type="button" class="seg-btn is-active" data-mood="sunset" data-i18n="moodSunset">日落</button>
+              <button type="button" class="seg-btn" data-mood="lantern" data-i18n="moodLantern">夜灯</button>
+              <button type="button" class="seg-btn" data-mood="cycle" data-i18n="moodCycle">循环</button>
+            </div>
+            <button type="button" class="dock-reset-btn" id="stage-reset-view-btn" data-i18n="btnResetView" title="Reset camera view">视角复位</button>
+          </div>
+
+          <div class="dock-group" id="stage-snap-wrap">
+            <span class="dock-tag" data-i18n="dockPos">位置</span>
+            <div class="segmented" id="topo-snap-group" role="group" aria-label="Terrain position presets">
+              <button type="button" class="seg-btn" data-pos="-1" data-i18n="posA">A</button>
+              <button type="button" class="seg-btn" data-pos="-0.5" data-i18n="posABShort">中坡</button>
+              <button type="button" class="seg-btn is-active" data-pos="0" data-i18n="posB">B 顶</button>
+              <button type="button" class="seg-btn" data-pos="0.5" data-i18n="posBCShort">台地</button>
+              <button type="button" class="seg-btn" data-pos="1" data-i18n="posC">C</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="dock-row dock-row-shapes">
+          <div class="dock-shape-switcher">
+            <span class="dock-tag" data-i18n="dockShape">建筑变形</span>
+            <div class="stage-shape-pills" id="stage-shape-pills"></div>
+            <label class="stage-shape-select-wrap">
+              <span class="sr-only">Quick morph shape</span>
+              <select id="stage-quick-shape" class="stage-quick-shape" aria-label="Switch live building shape"></select>
+            </label>
+          </div>
+          <div class="dock-formula">
+            <span class="formula-tag" id="topo-clause-tag">8.2.2</span>
+            <span class="formula-line" id="topo-formula-line"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         TAB 2: FROSTED TWILIGHT GLASS PARAMETERS & 2-STEP SHAPE STUDIO
+         ============================================================ -->
+    <section id="tab-params" class="tab-panel tab-panel-glass" data-tab-panel="params" hidden aria-label="Parameters and Shape Factor Studio">
+      <div class="glass-shell">
+        <!-- Row 1: 3-Column Site, Terrain & Structure Glass Deck -->
+        <div class="params-top-grid">
+          <!-- Module 1: Location & Basic Wind Pressure -->
+          <div class="glass-panel deck-module">
+            <div class="module-head">
+              <span class="module-code">01</span>
+              <h2 data-i18n="ctrlCityTitle">基本风压 w₀ (表E.5 / 第8.1.2条)</h2>
+            </div>
+            <div class="field-row two-col">
+              <label class="field">
+                <span data-i18n="lblProvince">省市筛选</span>
+                <select id="province-select"></select>
+              </label>
+              <label class="field">
+                <span data-i18n="lblCity">城市/气象站</span>
+                <select id="city-select"></select>
+              </label>
+            </div>
+            <div class="field-row two-col">
+              <label class="field">
+                <span data-i18n="lblReturnPeriod">重现期 R (年)</span>
+                <select id="return-period-select">
+                  <option value="10">10 年</option>
+                  <option value="50" selected>50 年 (基准)</option>
+                  <option value="100">100 年</option>
+                  <option value="25">25 年 (式E.3.4)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span data-i18n="lblManualW0">自定义 w₀ (kN/m²)</span>
+                <div class="inline-check-input">
+                  <input type="number" id="manual-w0-input" step="0.05" min="0.1" max="3.0" value="0.45" />
+                  <label class="mini-check"><input type="checkbox" id="use-city-check" checked /> <span data-i18n="lblUseCity">查表</span></label>
+                </div>
+              </label>
+            </div>
+            <div class="notice-banner" id="w0-warning" hidden></div>
+            <div class="mini-telemetry-bar">
+              <span>w₀ = <strong id="param-w0-val">0.45</strong> kN/m²</span>
+              <span>μ_z = <strong id="param-muz-val">1.52</strong></span>
+              <span class="is-gold">η = <strong id="param-eta-val">2.28</strong></span>
+            </div>
+          </div>
+
+          <!-- Module 2: Territory & Topography -->
+          <div class="glass-panel deck-module">
+            <div class="module-head">
+              <span class="module-code">02</span>
+              <h2 data-i18n="ctrlRoughnessTitle">地面粗糙度与地形 (第8.2节)</h2>
+            </div>
+
+            <div class="roughness-grid" id="roughness-segmented" role="group" aria-label="Terrain roughness class">
+              <button type="button" class="slot-btn" data-roughness="A"><strong>A</strong><span data-i18n="roughA">近海</span></button>
+              <button type="button" class="slot-btn is-active" data-roughness="B"><strong>B</strong><span data-i18n="roughB">丘陵</span></button>
+              <button type="button" class="slot-btn" data-roughness="C"><strong>C</strong><span data-i18n="roughC">城市</span></button>
+              <button type="button" class="slot-btn" data-roughness="D"><strong>D</strong><span data-i18n="roughD">密集</span></button>
+            </div>
+            <p class="field-hint" id="roughness-desc"></p>
+
+            <div class="topo-mode-grid" id="topo-mode-grid" role="group" aria-label="Topographic modes">
+              <button type="button" class="mode-chip" data-topo="flat" data-i18n="topoFlat">平坦</button>
+              <button type="button" class="mode-chip is-active" data-topo="peak" data-i18n="topoPeak">山峰 κ=2.2</button>
+              <button type="button" class="mode-chip" data-topo="slope" data-i18n="topoSlope">山坡 κ=1.4</button>
+              <button type="button" class="mode-chip" data-topo="basin" data-i18n="topoBasin">盆地</button>
+              <button type="button" class="mode-chip" data-topo="gorge" data-i18n="topoGorge">谷口</button>
+              <button type="button" class="mode-chip" data-topo="offshore" data-i18n="topoOffshore">远海海岛</button>
+            </div>
+
+            <div id="topo-params-box" class="topo-params-box"></div>
+          </div>
+
+          <!-- Module 3: Structure Geometry & Track -->
+          <div class="glass-panel deck-module">
+            <div class="module-head">
+              <span class="module-code">03</span>
+              <h2 data-i18n="ctrlStructTitle">建筑几何与风振参数 (第8.4 / 8.6节)</h2>
+            </div>
+
+            <div class="field-row three-col">
+              <label class="field">
+                <span data-i18n="lblHbldg">总高 H (m)</span>
+                <input type="number" id="bldg-h-input" min="3" max="550" step="1" value="40" />
+              </label>
+              <label class="field">
+                <span data-i18n="lblZeval">计算 z (m)</span>
+                <input type="number" id="bldg-z-input" min="0" max="550" step="1" value="40" />
+              </label>
+              <label class="field">
+                <span data-i18n="lblBbldg">迎风宽 B (m)</span>
+                <input type="number" id="bldg-b-input" min="2" max="200" step="1" value="24" />
+              </label>
+            </div>
+
+            <div class="track-gamma-row">
+              <div class="field">
+                <span data-i18n="lblCalcTrack">计算轨道</span>
+                <div class="segmented two-col-seg" id="calc-track-segmented" role="group" aria-label="Design calculation track">
+                  <button type="button" class="seg-btn is-active" data-track="main" data-i18n="trackMain">主体 8.1.1-1</button>
+                  <button type="button" class="seg-btn" data-track="cladding" data-i18n="trackCladding">围护 8.1.1-2</button>
+                </div>
+              </div>
+              <div class="field">
+                <span data-i18n="lblGammaW">分项 γ_W</span>
+                <div class="segmented two-col-seg" id="gamma-w-segmented" role="group" aria-label="Load partial factor">
+                  <button type="button" class="seg-btn is-active" data-gamma="1.4">1.4</button>
+                  <button type="button" class="seg-btn" data-gamma="1.5">1.5</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="main-dynamic-box" class="field-row two-col">
+              <label class="field">
+                <span class="field-label-inline">
+                  <span data-i18n="lblT1">自振周期 T₁ (s)</span>
+                  <button type="button" id="est-t1-btn" class="inline-pill-btn" data-i18n="btnEstT1">附录F估算</button>
+                </span>
+                <input type="number" id="bldg-t1-input" min="0.05" max="15" step="0.05" value="0.80" />
+              </label>
+              <label class="field">
+                <span data-i18n="lblZeta1">结构阻尼比 ζ₁</span>
+                <select id="bldg-zeta-select">
+                  <option value="0.01">0.01 (钢结构高耸)</option>
+                  <option value="0.02">0.02 (有填充墙钢结构)</option>
+                  <option value="0.05" selected>0.05 (混凝土/砌体)</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="cladding-options-box" class="field-row two-col" hidden>
+              <label class="field">
+                <span data-i18n="lblCladArea">从属面积 A (m²)</span>
+                <input type="number" id="clad-area-input" min="0.5" max="100" step="0.5" value="2.0" />
+              </label>
+              <label class="field">
+                <span data-i18n="lblInternalMode">内部压力 (8.3.5)</span>
+                <select id="internal-mode-select">
+                  <option value="enclosed" selected>封闭式 (±0.2不利组合)</option>
+                  <option value="none">不计内压 (0.0)</option>
+                  <option value="dominant">单面主导洞口 (10%~30%)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="mood-inline-row">
+              <span class="field-hint" data-i18n="lblSceneAtmosphere">背景实景光影</span>
+              <div class="segmented mood-seg" id="params-mood-group" role="group" aria-label="Backdrop lighting mood">
+                <button type="button" class="seg-btn" data-mood="sunrise" data-i18n="moodSunrise">日出</button>
+                <button type="button" class="seg-btn is-active" data-mood="sunset" data-i18n="moodSunset">日落</button>
+                <button type="button" class="seg-btn" data-mood="lantern" data-i18n="moodLantern">夜灯</button>
+                <button type="button" class="seg-btn" data-mood="cycle" data-i18n="moodCycle">循环</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Smart 2-Step Shape Factor Picker Studio -->
+        <div class="glass-panel shape-studio-panel">
+          <div class="section-head">
+            <div>
+              <div class="step-badge-row">
+                <span class="step-pill">STEP 1 → STEP 2</span>
+                <span class="step-arrow" data-i18n="stepFlowText">先选小图标体型 → 右侧蓝图调参与点选受力面</span>
+              </div>
+              <h2 data-i18n="shapesTitle">体型系数装配工作台 (表8.3.1 & 表8.3.3)</h2>
+            </div>
+
+            <div class="preset-bar" role="group" aria-label="Mission presets">
+              <button type="button" class="preset-btn" data-preset="industrial" data-i18n="presetIndustrial">典型厂房</button>
+              <button type="button" class="preset-btn" data-preset="highrise" data-i18n="presetHighrise">高层建筑</button>
+              <button type="button" class="preset-btn is-active" data-preset="mountain_canopy" data-i18n="presetMountain">山地+雨篷</button>
+              <button type="button" class="preset-btn" data-preset="cladding_zones" data-i18n="presetCladding">围护角区</button>
+            </div>
+          </div>
+
+          <div class="catalog-toolbar">
+            <div class="category-tabs" id="category-tabs" role="tablist">
+              <button type="button" class="tab-btn is-active" data-cat="all" data-i18n="catAll">全部 43</button>
+              <button type="button" class="tab-btn" data-cat="enclosed_roof" data-i18n="catEnclosed">封闭屋面 1-25</button>
+              <button type="button" class="tab-btn" data-cat="open_canopy" data-i18n="catOpen">开敞顶盖 26-29</button>
+              <button type="button" class="tab-btn" data-cat="plan_highrise" data-i18n="catPlan">平面高层 30-31</button>
+              <button type="button" class="tab-btn" data-cat="structures" data-i18n="catStruct">构筑物 32-39</button>
+              <button type="button" class="tab-btn" data-cat="cladding" data-i18n="catClad">围护局部 8.3.3</button>
+            </div>
+            <div class="toolbar-right">
+              <input type="search" id="shape-search-input" placeholder="搜索条款、双坡、雨篷、塔架、穹顶..." aria-label="Search shape factor catalog" />
+              <button type="button" id="clear-selection-btn" class="btn-ghost-sm" data-i18n="btnClearSel">清空清单</button>
+            </div>
+          </div>
+
+          <div class="loadout-studio-grid">
+            <!-- Left Pane: Compact 4-Column Small-Icon Type Grid -->
+            <div class="icon-grid-pane">
+              <div class="pane-head">
+                <span class="pane-step">01 · <span data-i18n="paneCatalogTitle">选择体型图标</span></span>
+                <span class="pane-meta" id="catalog-match-count">43 项规范体型</span>
+              </div>
+              <div class="shape-icon-grid" id="shape-icon-grid" role="listbox" aria-label="Shape factor type selector"></div>
+            </div>
+
+            <!-- Right Pane: Sticky Active Blueprint Configurator -->
+            <div class="blueprint-inspector" id="blueprint-inspector">
+              <div class="inspector-head">
+                <div class="inspector-title-block">
+                  <div class="inspector-badges">
+                    <span class="code-badge" id="insp-ref">表8.3.1 第2项</span>
+                    <span class="mode-badge" id="insp-mode">主体结构</span>
+                  </div>
+                  <h3 id="insp-title">封闭式双坡屋面</h3>
+                </div>
+                <div class="inspector-actions">
+                  <button type="button" id="insp-preview-stage" class="btn-ghost-sm" data-i18n="btnPreviewOnStage">实景预览</button>
+                  <button type="button" id="insp-select-all" class="btn-primary-sm" data-i18n="btnSelectAllType">全选此体型</button>
+                  <button type="button" id="insp-remove-item" class="btn-ghost-sm" data-i18n="btnRemoveType">移出清单</button>
+                </div>
+              </div>
+
+              <div class="blueprint-stage" id="insp-diagram"></div>
+              <div class="blueprint-params" id="insp-params"></div>
+
+              <div class="surface-matrix-wrap">
+                <div class="surface-matrix-head">
+                  <span class="pane-step">02 · <span data-i18n="paneSurfacesTitle">点选受力面加入清单</span></span>
+                  <span class="pane-meta" id="insp-surface-status">已选 4 / 5 面</span>
+                </div>
+                <div class="surface-matrix" id="insp-surfaces"></div>
+              </div>
+
+              <p class="blueprint-note" id="insp-note"></p>
+            </div>
+          </div>
+
+          <!-- Active Loadout Dock -->
+          <div class="loadout-dock" id="loadout-dock">
+            <div class="loadout-dock-top">
+              <div class="loadout-summary">
+                <span class="dock-label" data-i18n="loadoutDockTitle">当前装配清单</span>
+                <strong id="selection-count-text">已选 2 类体型 · 6 个受力面</strong>
+                <span class="envelope-pill" id="selection-envelope-text">+0.00 / -0.00 kN/m²</span>
+              </div>
+              <button type="button" id="jump-to-output-btn" class="btn-primary-sm" data-i18n="btnJumpOutput">查看计算与输出 →</button>
+            </div>
+            <div class="loadout-chips" id="loadout-chips"></div>
+          </div>
+
+          <!-- Compact Custom Wind-Tunnel Entry Bar -->
+          <div class="custom-shape-bar">
+            <div class="custom-bar-label">
+              <span class="code-badge">CUSTOM</span>
+              <h3 data-i18n="customShapeTitle">添加自定义风洞/专项体型</h3>
+            </div>
+            <div class="custom-shape-form">
+              <input type="text" id="custom-name-input" placeholder="部位名称，如: 悬挑看台顶面" />
+              <input type="number" id="custom-mu-input" step="0.05" min="-4" max="4" value="-1.20" aria-label="Custom shape factor mu" />
+              <label class="mini-check"><input type="checkbox" id="custom-roof-check" checked /> <span data-i18n="lblIsRoof">屋面构件</span></label>
+              <button type="button" id="add-custom-btn" class="btn-secondary" data-i18n="btnAddCustom">加入清单</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         TAB 3: FROSTED TWILIGHT OUTPUT, PROFILE, SCHEDULE & EXPORT
+         ============================================================ -->
+    <section id="tab-output" class="tab-panel tab-panel-glass" data-tab-panel="output" hidden aria-label="Calculation Results and Export Console">
+      <div class="glass-shell">
+        <!-- Output Panel 1: Governing KPIs, Vertical Profile SVG & Wind Load Schedule -->
+        <div class="glass-panel output-block">
+          <div class="section-head">
+            <div>
+              <span class="hud-kicker">GB 50009-2012 · VERTICAL PROFILE & LOAD MATRIX</span>
+              <h2 data-i18n="scheduleTitle">高度风压剖面与多工况荷载汇总</h2>
+            </div>
+            <div class="output-head-actions">
+              <button type="button" id="back-to-params-btn" class="btn-ghost-sm" data-i18n="btnBackParams">← 调整体型参数</button>
+              <button type="button" id="back-to-stage-btn" class="btn-ghost-sm" data-i18n="btnBackStage">返回实景风场</button>
+            </div>
+          </div>
+
+          <div class="envelope-strip" id="envelope-strip">
+            <div class="env-cell is-pos">
+              <span data-i18n="envMaxPos">控制最大正压 w_k</span>
+              <strong id="env-pos" class="val-pos">+0.000 kN/m²</strong>
+            </div>
+            <div class="env-cell is-neg">
+              <span data-i18n="envMaxNeg">控制最大吸力 w_k</span>
+              <strong id="env-neg" class="val-neg">0.000 kN/m²</strong>
+            </div>
+            <div class="env-cell is-gold">
+              <span data-i18n="envComb">组合值 ψ_c·w_k (0.6)</span>
+              <strong id="env-comb">0.000 kN/m²</strong>
+            </div>
+            <div class="env-cell">
+              <span data-i18n="envFreq">频遇值 ψ_f·w_k (0.4)</span>
+              <strong id="env-freq">0.000 kN/m²</strong>
+            </div>
+          </div>
+
+          <div class="schedule-layout">
+            <div class="profile-panel">
+              <div class="panel-head">
+                <h3 data-i18n="profileChartTitle">沿建筑高度风压剖面 (0 ~ H)</h3>
+                <span class="panel-meta" id="profile-meta-note"></span>
+              </div>
+              <div id="profile-svg-host" class="profile-svg-host"></div>
+            </div>
+
+            <div class="schedule-panel">
+              <div class="panel-head schedule-panel-head">
+                <div class="schedule-head-title">
+                  <h3 data-i18n="scheduleTableTitle">多工况荷载与计算过程明细</h3>
+                  <span class="schedule-hint" data-i18n="scheduleExpandHint">点击任意行展开该行各列公式与推导步骤</span>
+                </div>
+                <button type="button" id="toggle-all-steps-btn" class="btn-ghost-xs" data-i18n="btnExpandAllSteps">展开全部步骤</button>
+              </div>
+              <div class="table-wrap">
+                <table class="load-table">
+                  <thead>
+                    <tr>
+                      <th class="col-exp" aria-label="Expand"></th>
+                      <th data-i18n="thCode">规范条文</th>
+                      <th data-i18n="thSurface">受力部位</th>
+                      <th class="num" data-i18n="thMu">μ_s/μ_sl</th>
+                      <th class="num" data-i18n="thBeta">β</th>
+                      <th class="num" data-i18n="thMuz">μ_z</th>
+                      <th class="num" data-i18n="thEta">η</th>
+                      <th class="num" data-i18n="thWk">w_k (kN/m²)</th>
+                      <th class="num" data-i18n="thWd">w_d (kN/m²)</th>
+                      <th data-i18n="thBar">风压方向</th>
+                      <th class="col-act"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="schedule-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Output Panel 2: Report, 16:9 Twilight Pixel-Art Slide & Markdown Export -->
+        <div class="glass-panel output-block" id="summary-section">
+          <div class="section-head">
+            <div>
+              <span class="hud-kicker">EXPORT CONSOLE · WORD / PPT 16:9 / MARKDOWN</span>
+              <h2 data-i18n="summaryTitle">结构计算书与汇报演示摘要导出</h2>
+              <p class="section-desc" data-i18n="summaryDesc">嵌入未模糊的高清暮光像素实景图，支持 1920×1080 PNG 导出及白底规范表格一键粘贴至 Word / WPS。</p>
+            </div>
+          </div>
+
+          <div class="meta-edit-row">
+            <label class="field">
+              <span data-i18n="lblProjectName">项目名称</span>
+              <input type="text" id="meta-project-input" value="山脊观景平台与配套建筑" />
+            </label>
+            <label class="field">
+              <span data-i18n="lblEngineer">计算/校对人</span>
+              <input type="text" id="meta-engineer-input" value="结构工程组" />
+            </label>
+            <label class="field">
+              <span data-i18n="lblDate">计算日期</span>
+              <input type="date" id="meta-date-input" />
+            </label>
+          </div>
+
+          <div class="export-toolbar">
+            <div class="export-tabs-group">
+              <div class="segmented" id="export-mode-tabs" role="tablist">
+                <button type="button" class="seg-btn" data-export="report" data-i18n="tabReport">计算书报告 (Word)</button>
+                <button type="button" class="seg-btn is-active" data-export="slide" data-i18n="tabSlide">汇报演示卡 (PPT 16:9)</button>
+                <button type="button" class="seg-btn" data-export="markdown" data-i18n="tabMarkdown">Markdown 文本</button>
+              </div>
+
+              <div class="segmented" id="slide-theme-switch" role="group" aria-label="Slide theme">
+                <button type="button" class="seg-btn is-active" data-slide-theme="dark" data-i18n="slideDark">暮光深色</button>
+                <button type="button" class="seg-btn" data-slide-theme="light" data-i18n="slideLight">浅色汇报</button>
+              </div>
+            </div>
+
+            <div class="export-actions">
+              <button type="button" id="copy-summary-btn" class="btn-primary" data-i18n="btnCopySummary">复制当前摘要</button>
+              <button type="button" id="download-png-btn" class="btn-secondary" data-i18n="btnDownloadPng">下载高清 PNG (1920×1080)</button>
+              <button type="button" id="print-pdf-btn" class="btn-ghost" data-i18n="btnPrintPdf">打印 / 另存 PDF</button>
+            </div>
+          </div>
+
+          <div class="copy-feedback" id="copy-feedback" role="status" aria-live="polite"></div>
+          <div class="export-preview-box" id="export-preview-box"></div>
+        </div>
+
+        <footer class="glass-footer">
+          <span>GB 50009-2012《建筑结构荷载规范》第8章与附录E/F/G工程计算基准</span>
+          <span>风载工坊 WINDLAB · 仅供方案与初步设计辅助复核，施工图以规范条文与风洞试验为准</span>
+        </footer>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
