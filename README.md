@@ -16,6 +16,8 @@ Serve the repository root with any static HTTP server:
 
 ```bash
 python -m http.server 8765 --bind 127.0.0.1
+or 
+py -m http.server 8765 --bind 127.0.0.1
 ```
 
 Then open `http://127.0.0.1:8765/`.

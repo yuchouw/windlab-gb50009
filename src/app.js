@@ -463,7 +463,7 @@
       state.site.topo.type = 'flat';
     } else {
       selectItemSurfaces('8.3.1-02', { alpha: 15 }, ['wind_wall', 'wind_roof', 'lee_roof', 'lee_wall']);
-      selectItemSurfaces('8.3.1-29-1', { alpha: 15 }, ['c_mu1', 'c_mu2']);
+      selectItemSurfaces('8.3.1-29-1', { alpha: 15 }, ['a_mu1', 'a_mu2', 'a_mu3', 'a_mu4']);
       state.focusedItemId = '8.3.1-02';
       state.site.calcTrack = 'main';
       state.site.roughness = 'B';
@@ -829,12 +829,18 @@
         const surfArr = Array.isArray(entry && entry.surfaces) ? entry.surfaces : [];
         if (!surfArr.length) continue;
         if (rawId === '8.3.1-29') {
-          const mono = surfArr.filter(k => k.startsWith('c_'));
-          const butt = surfArr.filter(k => k.startsWith('a_'));
+          const mono = surfArr.filter(k => k.startsWith('a_'));
+          const butt = surfArr.filter(k => k.startsWith('c_'));
           if (mono.length) selectItemSurfaces('8.3.1-29-1', entry.params || {}, mono);
           if (butt.length) selectItemSurfaces('8.3.1-29-2', entry.params || {}, butt);
         } else if (CATALOG.getShapeById(rawId)) {
-          selectItemSurfaces(rawId, entry.params || {}, surfArr);
+          const item = CATALOG.getShapeById(rawId);
+          const mergedParams = {};
+          for (const p of item.params) mergedParams[p.key] = p.default;
+          Object.assign(mergedParams, entry.params || {});
+          const validKeys = new Set(item.computeSurfaces(mergedParams).map(s => s.key));
+          const filtered = surfArr.filter(k => validKeys.has(k));
+          selectItemSurfaces(rawId, entry.params || {}, filtered.length ? filtered : null);
         }
       }
     }
